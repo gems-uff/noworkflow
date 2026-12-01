@@ -79,7 +79,7 @@ Quick Installation
 
 To install the latest release of noWorkflow, follow these basic instructions. The "Alternative" procedure below installs the code of the `main` branch instead, which may hold changes that are not released yet.
 
-With Python 3.11 or later, use pip to install noWorkflow:
+With Python 3.11.5 or later, use pip to install noWorkflow:
 ```
 $ pip install noworkflow
 ```

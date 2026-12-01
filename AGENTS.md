@@ -672,7 +672,10 @@ with the measurements behind it, is issue #237):
   (bugfix or security, see <https://devguide.python.org/versions/>). A
   version that reaches end of life leaves in the next minor release, never
   in a patch release. `requires-python`, the classifiers and the CI matrix
-  change in the same commit.
+  change in the same commit. The floor carries a patch (`>=3.11.5`) only
+  when a dependency's security fix does not install below it: python.org
+  maintains only the newest patch of a series, which is what the floor leg
+  runs (#481). The patch leaves with its minor.
 - **Matrix:** on every push, Linux runs every supported minor, blocking,
   with four pytest-xdist workers per leg. Before a release, `pre-release.yml`
   runs Linux, macOS and Windows on every supported minor, by hand. The next

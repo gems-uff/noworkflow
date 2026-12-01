@@ -204,7 +204,7 @@ jobs:
         # `paper`, `browser` and `engines` tests are deselected on every leg
         # and counted by the paper-example, vis-browser and engines jobs.
         include:
-          # Floor (requires-python = ">=3.11").
+          # Floor (requires-python = ">=3.11.5"; the leg runs the newest 3.11).
           - { os: ubuntu-latest, python: "3.11", min-tests: 3377 }
           - { os: ubuntu-latest, python: "3.12", min-tests: 3377 }
           - { os: ubuntu-latest, python: "3.13", min-tests: 3377 }

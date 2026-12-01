@@ -101,10 +101,10 @@ def root(request):
 
 def floor_version(root):
     """``(major, minor)`` of the oldest Python that ``requires-python``
-    admits"""
+    admits; a patch in the floor does not change the grammar"""
     with open(root / "pyproject.toml", "rb") as handle:
         requires = tomllib.load(handle)["project"]["requires-python"]
-    match = re.fullmatch(r"\s*>=\s*(\d+)\.(\d+)\s*", requires)
+    match = re.fullmatch(r"\s*>=\s*(\d+)\.(\d+)(?:\.\d+)?\s*", requires)
     assert match, "requires-python is not a lower bound: {}".format(requires)
     return int(match.group(1)), int(match.group(2))
 

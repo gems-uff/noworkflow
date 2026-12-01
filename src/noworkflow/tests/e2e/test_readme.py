@@ -219,7 +219,8 @@ def test_the_installation_section_matches_the_project(readme):
     gives are the ones of ``pyproject.toml`` and of the CI matrix"""
     with open(ROOT / "pyproject.toml", "rb") as handle:
         project = tomllib.load(handle)["project"]
-    floor = re.fullmatch(r">=\s*(\d+\.\d+)", project["requires-python"]).group(1)
+    match = re.fullmatch(r">=\s*((\d+\.\d+)(?:\.\d+)?)", project["requires-python"])
+    floor, floor_minor = match.group(1), match.group(2)
     assert "With Python {} or later".format(floor) in readme
 
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
@@ -227,7 +228,9 @@ def test_the_installation_section_matches_the_project(readme):
         set(re.findall(r'os: ubuntu-latest, python: "(\d+\.\d+)"', ci)),
         key=lambda version: tuple(map(int, version.split("."))),
     )
-    assert versions[0] == floor
+    # A patch in the floor (AGENTS.md, "Python versions") leaves the floor
+    # leg on its minor, which runs the newest patch of the series.
+    assert versions[0] == floor_minor
     assert "tested with Python {} to {}".format(versions[0], versions[-1]) in readme
 
     names = {re.split(r"[<>=!~\[ ]", dep)[0].lower() for dep in project["dependencies"]}

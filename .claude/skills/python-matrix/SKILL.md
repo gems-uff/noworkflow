@@ -362,6 +362,18 @@ The code that exists only for the removed version, the tests that branch on
 it included, leaves in steps of its own, measured like any refactoring
 (`safe-refactor`).
 
+### A patch in the floor
+
+When the fix of an advisory is released only for a newer patch of the floor
+minor (its `requires-python` says so), the lock keeps a fork below that
+patch that no update can clean (`dependencies`, "a fix may land on one
+Python fork and not on another"). Raising the floor to that patch
+(`>=X.Y.Z`) removes the fork; the minor stays supported, its leg and
+classifier do not move, and the README gives the patch ("With Python X.Y.Z
+or later", which `test_readme.py` checks). `uv lock`, nothing upgraded, and
+`lock_versions.sh` shows that only the forks below the patch left. The
+removal of the minor above drops the patch with it.
+
 ## What the matrix does not cover
 
 - macOS and Windows on a push: they run only when someone runs
