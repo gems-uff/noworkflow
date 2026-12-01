@@ -1,9 +1,9 @@
 {
   "results": [
     {
-      "code": "63                 subprocess.call(\"{} {}\".format(sys.argv[0], param),\n64                                 shell=True, stdout=subprocess.PIPE)\n65                 os.chdir(cwd)\n66         os.chdir(directory)\n",
+      "code": "66                     \"{} {}\".format(sys.argv[0], param),\n67                     shell=True,\n68                     stdout=subprocess.PIPE,\n69                 )\n70                 os.chdir(cwd)\n71         os.chdir(directory)\n",
       "col_offset": 16,
-      "end_col_offset": 67,
+      "end_col_offset": 17,
       "filename": "src/noworkflow/now/cmd/cmd_demo.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
@@ -12,19 +12,22 @@
       },
       "issue_severity": "HIGH",
       "issue_text": "subprocess call with shell=True identified, security issue.",
-      "line_number": 64,
+      "line_number": 67,
       "line_range": [
-        63,
-        64
+        65,
+        66,
+        67,
+        68,
+        69
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b602_subprocess_popen_with_shell_equals_true.html",
       "test_id": "B602",
       "test_name": "subprocess_popen_with_shell_equals_true"
     },
     {
-      "code": "43         headers = {'Accept-Encoding': 'gzip'}\n44         response=requests.get(url, headers=headers)\n45         return json.loads(response.content)\n",
-      "col_offset": 17,
-      "end_col_offset": 51,
+      "code": "42 \n43         response = requests.get(url, headers=headers)\n44         return json.loads(response.content)\n",
+      "col_offset": 19,
+      "end_col_offset": 53,
       "filename": "src/noworkflow/now/cmd/cmd_pull.py",
       "issue_confidence": "LOW",
       "issue_cwe": {
@@ -33,18 +36,18 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Call to requests without timeout",
-      "line_number": 44,
+      "line_number": 43,
       "line_range": [
-        44
+        43
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b113_request_without_timeout.html",
       "test_id": "B113",
       "test_name": "request_without_timeout"
     },
     {
-      "code": "72         headers = {'Accept-Encoding': 'gzip'}\n73         response=requests.get(url, headers=headers)\n74         content.put(response.content, None)\n",
-      "col_offset": 17,
-      "end_col_offset": 51,
+      "code": "73 \n74         response = requests.get(url, headers=headers)\n75         content.put(response.content)\n",
+      "col_offset": 19,
+      "end_col_offset": 53,
       "filename": "src/noworkflow/now/cmd/cmd_pull.py",
       "issue_confidence": "LOW",
       "issue_cwe": {
@@ -53,18 +56,18 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Call to requests without timeout",
-      "line_number": 73,
+      "line_number": 74,
       "line_range": [
-        73
+        74
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b113_request_without_timeout.html",
       "test_id": "B113",
       "test_name": "request_without_timeout"
     },
     {
-      "code": "44         headers = {'Accept-Encoding': 'gzip'}\n45         response=requests.get(url, headers=headers)\n46         return json.loads(response.content)\n",
-      "col_offset": 17,
-      "end_col_offset": 51,
+      "code": "44 \n45         response = requests.get(url, headers=headers)\n46         return json.loads(response.content)\n",
+      "col_offset": 19,
+      "end_col_offset": 53,
       "filename": "src/noworkflow/now/cmd/cmd_push.py",
       "issue_confidence": "LOW",
       "issue_cwe": {
@@ -82,9 +85,9 @@
       "test_name": "request_without_timeout"
     },
     {
-      "code": "74         ziped_data=gzip_compress(json.dumps(bundle.__json__()).encode())\n75         response=requests.post(url, data= ziped_data, headers=headers)\n76         return response.status_code\n",
-      "col_offset": 17,
-      "end_col_offset": 70,
+      "code": "75 \n76         response = requests.post(url, data=ziped_data, headers=headers)\n77         return response.status_code\n",
+      "col_offset": 19,
+      "end_col_offset": 71,
       "filename": "src/noworkflow/now/cmd/cmd_push.py",
       "issue_confidence": "LOW",
       "issue_cwe": {
@@ -93,18 +96,18 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Call to requests without timeout",
-      "line_number": 75,
+      "line_number": 76,
       "line_range": [
-        75
+        76
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b113_request_without_timeout.html",
       "test_id": "B113",
       "test_name": "request_without_timeout"
     },
     {
-      "code": "81         ziped_data=gzip_compress(content.get(fileName))\n82         response=requests.post(url, data= ziped_data, headers=headers)\n83         if(response.status_code!=201):\n",
-      "col_offset": 17,
-      "end_col_offset": 70,
+      "code": "84 \n85         response = requests.post(url, data=ziped_data, headers=headers)\n86         if response.status_code != 201:\n",
+      "col_offset": 19,
+      "end_col_offset": 71,
       "filename": "src/noworkflow/now/cmd/cmd_push.py",
       "issue_confidence": "LOW",
       "issue_cwe": {
@@ -113,16 +116,16 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Call to requests without timeout",
-      "line_number": 82,
+      "line_number": 85,
       "line_range": [
-        82
+        85
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b113_request_without_timeout.html",
       "test_id": "B113",
       "test_name": "request_without_timeout"
     },
     {
-      "code": "106             \n107             response = requests.post(filesUrl, files=multipart_form_data)\n108             if response.status_code == 400:\n",
+      "code": "110 \n111             response = requests.post(filesUrl, files=multipart_form_data)\n112             if response.status_code == 400:\n",
       "col_offset": 23,
       "end_col_offset": 73,
       "filename": "src/noworkflow/now/cmd/cmd_push.py",
@@ -133,16 +136,16 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Call to requests without timeout",
-      "line_number": 107,
+      "line_number": 111,
       "line_range": [
-        107
+        111
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b113_request_without_timeout.html",
       "test_id": "B113",
       "test_name": "request_without_timeout"
     },
     {
-      "code": "102                     version = metascript.deployment.get_version(module)\n103                 except Exception:\n104                     pass\n105                 metascript.deployment.add_module(\n",
+      "code": "119                     version = metascript.deployment.get_version(module)\n120                 except Exception:\n121                     pass\n122                 metascript.deployment.add_module(\n",
       "col_offset": 16,
       "end_col_offset": 24,
       "filename": "src/noworkflow/now/cmd/cmd_restore.py",
@@ -153,19 +156,19 @@
       },
       "issue_severity": "LOW",
       "issue_text": "Try, Except, Pass detected.",
-      "line_number": 103,
+      "line_number": 120,
       "line_range": [
-        103,
-        104
+        120,
+        121
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html",
       "test_id": "B110",
       "test_name": "try_except_pass"
     },
     {
-      "code": "129                 params = [\"ipython\", \"notebook\", \"Current Trial.ipynb\"]\n130                 proc = subprocess.Popen(params, stdout=FNULL, stderr=FNULL)\n131                 CHILDREN_PID.append(proc)\n",
-      "col_offset": 23,
-      "end_col_offset": 75,
+      "code": "134                 with suspended():\n135                     proc = subprocess.Popen(params, stdout=FNULL, stderr=FNULL)\n136                 CHILDREN_PID.append(proc)\n",
+      "col_offset": 27,
+      "end_col_offset": 79,
       "filename": "src/noworkflow/now/collection/prov_execution/debugger.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
@@ -174,16 +177,16 @@
       },
       "issue_severity": "LOW",
       "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 130,
+      "line_number": 135,
       "line_range": [
-        130
+        135
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
       "test_id": "B603",
       "test_name": "subprocess_without_shell_equals_true"
     },
     {
-      "code": "33         elif extra is not None:\n34             self._attributes[attr] = eval(extra)\n35         else:\n",
+      "code": "35         elif extra is not None:\n36             self._attributes[attr] = eval(extra)\n37         else:\n",
       "col_offset": 37,
       "end_col_offset": 48,
       "filename": "src/noworkflow/now/models/ast/model.py",
@@ -194,18 +197,18 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Use of possibly insecure function - consider using safer ast.literal_eval.",
-      "line_number": 34,
+      "line_number": 36,
       "line_range": [
-        34
+        36
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b307-eval",
       "test_id": "B307",
       "test_name": "blacklist"
     },
     {
-      "code": "5 def execute(cmd, default=None, **kwargs):\n6     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kwargs)\n7     out = p.communicate()[0]\n",
+      "code": "7 def execute(cmd, default=None, **kwargs):\n8     p = subprocess.Popen(\n9         cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kwargs\n10     )\n11     out = p.communicate()[0]\n",
       "col_offset": 8,
-      "end_col_offset": 89,
+      "end_col_offset": 5,
       "filename": "src/noworkflow/now/persistence/content/git_system.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
@@ -214,16 +217,18 @@
       },
       "issue_severity": "LOW",
       "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 6,
+      "line_number": 8,
       "line_range": [
-        6
+        8,
+        9,
+        10
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
       "test_id": "B603",
       "test_name": "subprocess_without_shell_equals_true"
     },
     {
-      "code": "93         cmd.append(\"--aggressive\")\n94     execute(cmd, cwd=git_path, shell=True)\n95 \n",
+      "code": "102         cmd.append(\"--aggressive\")\n103     execute(cmd, cwd=git_path, shell=True)\n104 \n",
       "col_offset": 4,
       "end_col_offset": 42,
       "filename": "src/noworkflow/now/persistence/content/git_system.py",
@@ -234,9 +239,9 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Function call with shell=True parameter identified, possible security issue.",
-      "line_number": 94,
+      "line_number": 103,
       "line_range": [
-        94
+        103
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b604_any_other_function_with_shell_equals_true.html",
       "test_id": "B604",
@@ -263,7 +268,7 @@
       "test_name": "hashlib"
     },
     {
-      "code": "20 import difflib\n21 import shelve\n22 import textwrap\n",
+      "code": "21 import difflib\n22 import shelve\n23 import textwrap\n",
       "col_offset": 0,
       "end_col_offset": 13,
       "filename": "src/noworkflow/now/tagging/var_tagging.py",
@@ -274,16 +279,16 @@
       },
       "issue_severity": "LOW",
       "issue_text": "Consider possible security implications associated with shelve module.",
-      "line_number": 21,
+      "line_number": 22,
       "line_range": [
-        21
+        22
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b403-import-pickle",
       "test_id": "B403",
       "test_name": "blacklist"
     },
     {
-      "code": "329 \n330     with shelve.open(\"ops\") as shelf:\n331         shelf[trial] = ops_dict\n",
+      "code": "331 \n332     with shelve.open(\"ops\") as shelf:\n333         shelf[trial] = ops_dict\n",
       "col_offset": 9,
       "end_col_offset": 27,
       "filename": "src/noworkflow/now/tagging/var_tagging.py",
@@ -294,16 +299,16 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
-      "line_number": 330,
+      "line_number": 332,
       "line_range": [
-        330
+        332
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b301-pickle",
       "test_id": "B301",
       "test_name": "blacklist"
     },
     {
-      "code": "393     # Retrieve the ops dictionary from the shelve file\n394     with shelve.open(\"ops\") as shelf:\n395         dict1 = shelf[trial_a]\n",
+      "code": "395     # Retrieve the ops dictionary from the shelve file\n396     with shelve.open(\"ops\") as shelf:\n397         dict1 = shelf[trial_a]\n",
       "col_offset": 9,
       "end_col_offset": 27,
       "filename": "src/noworkflow/now/tagging/var_tagging.py",
@@ -314,16 +319,16 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
-      "line_number": 394,
+      "line_number": 396,
       "line_range": [
-        394
+        396
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b301-pickle",
       "test_id": "B301",
       "test_name": "blacklist"
     },
     {
-      "code": "534     \"\"\"\n535     shelf = shelve.open(\"ops\")\n536     list_id = list(shelf.keys())\n",
+      "code": "544     \"\"\"\n545     shelf = shelve.open(\"ops\")\n546     list_id = list(shelf.keys())\n",
       "col_offset": 12,
       "end_col_offset": 30,
       "filename": "src/noworkflow/now/tagging/var_tagging.py",
@@ -334,16 +339,16 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
-      "line_number": 535,
+      "line_number": 545,
       "line_range": [
-        535
+        545
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b301-pickle",
       "test_id": "B301",
       "test_name": "blacklist"
     },
     {
-      "code": "560     try:\n561         with shelve.open(\"ops\") as shelf:\n562             dict1 = shelf[trial_a]\n",
+      "code": "571     try:\n572         with shelve.open(\"ops\") as shelf:\n573             dict1 = shelf[trial_a]\n",
       "col_offset": 13,
       "end_col_offset": 31,
       "filename": "src/noworkflow/now/tagging/var_tagging.py",
@@ -354,9 +359,9 @@
       },
       "issue_severity": "MEDIUM",
       "issue_text": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
-      "line_number": 561,
+      "line_number": 572,
       "line_range": [
-        561
+        572
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b301-pickle",
       "test_id": "B301",
@@ -403,7 +408,7 @@
       "test_name": "blacklist"
     },
     {
-      "code": "45     except ImportError:\n46         import pickle\n47     import repr as reprlib\n",
+      "code": "45     except ImportError:\n46         import pickle\n47     from itertools import izip_longest as zip_longest\n",
       "col_offset": 8,
       "end_col_offset": 21,
       "filename": "src/noworkflow/now/utils/cross_version.py",
@@ -421,126 +426,6 @@
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b403-import-pickle",
       "test_id": "B403",
       "test_name": "blacklist"
-    },
-    {
-      "code": "561     \n562     sub_proccess_print = subprocess.run(restore_command, capture_output=True).stdout.decode(\"utf-8\")\n563     # os.system(restore_command)\n",
-      "col_offset": 25,
-      "end_col_offset": 77,
-      "filename": "src/noworkflow/now/vis/views.py",
-      "issue_confidence": "HIGH",
-      "issue_cwe": {
-        "id": 78,
-        "link": "https://cwe.mitre.org/data/definitions/78.html"
-      },
-      "issue_severity": "LOW",
-      "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 562,
-      "line_range": [
-        562
-      ],
-      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
-      "test_id": "B603",
-      "test_name": "subprocess_without_shell_equals_true"
-    },
-    {
-      "code": "577     \n578     sub_process = subprocess.run(restore_command, capture_output=True)\n579     \n",
-      "col_offset": 18,
-      "end_col_offset": 70,
-      "filename": "src/noworkflow/now/vis/views.py",
-      "issue_confidence": "HIGH",
-      "issue_cwe": {
-        "id": 78,
-        "link": "https://cwe.mitre.org/data/definitions/78.html"
-      },
-      "issue_severity": "LOW",
-      "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 578,
-      "line_range": [
-        578
-      ],
-      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
-      "test_id": "B603",
-      "test_name": "subprocess_without_shell_equals_true"
-    },
-    {
-      "code": "590     prov_command = (\"now export prov \" + trial_id).split()\n591     sub_process_print = subprocess.run(prov_command, capture_output=True).stdout.decode(\"utf-8\")\n592     if \"(\" in sub_process_print: return jsonify(prov=sub_process_print), 200\n",
-      "col_offset": 24,
-      "end_col_offset": 73,
-      "filename": "src/noworkflow/now/vis/views.py",
-      "issue_confidence": "HIGH",
-      "issue_cwe": {
-        "id": 78,
-        "link": "https://cwe.mitre.org/data/definitions/78.html"
-      },
-      "issue_severity": "LOW",
-      "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 591,
-      "line_range": [
-        591
-      ],
-      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
-      "test_id": "B603",
-      "test_name": "subprocess_without_shell_equals_true"
-    },
-    {
-      "code": "602     \n603     sub_process_print = subprocess.run(export_command, capture_output=True).stdout.decode(\"utf-8\")\n604     return jsonify(export=sub_process_print), 200\n",
-      "col_offset": 24,
-      "end_col_offset": 75,
-      "filename": "src/noworkflow/now/vis/views.py",
-      "issue_confidence": "HIGH",
-      "issue_cwe": {
-        "id": 78,
-        "link": "https://cwe.mitre.org/data/definitions/78.html"
-      },
-      "issue_severity": "LOW",
-      "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 603,
-      "line_range": [
-        603
-      ],
-      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
-      "test_id": "B603",
-      "test_name": "subprocess_without_shell_equals_true"
-    },
-    {
-      "code": "631     \n632     sub_process_print = subprocess.run(dataflow_command, capture_output=True).stdout.decode(\"utf-8\")\n633     return jsonify(dataflow=sub_process_print), 200\n",
-      "col_offset": 24,
-      "end_col_offset": 77,
-      "filename": "src/noworkflow/now/vis/views.py",
-      "issue_confidence": "HIGH",
-      "issue_cwe": {
-        "id": 78,
-        "link": "https://cwe.mitre.org/data/definitions/78.html"
-      },
-      "issue_severity": "LOW",
-      "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 632,
-      "line_range": [
-        632
-      ],
-      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
-      "test_id": "B603",
-      "test_name": "subprocess_without_shell_equals_true"
-    },
-    {
-      "code": "681     \n682     sub_process = subprocess.run(push_command, capture_output=True)\n683     if(len(sub_process.stderr)): return jsonify(terminal_text=\"Invalid server address\"), 400\n",
-      "col_offset": 18,
-      "end_col_offset": 67,
-      "filename": "src/noworkflow/now/vis/views.py",
-      "issue_confidence": "HIGH",
-      "issue_cwe": {
-        "id": 78,
-        "link": "https://cwe.mitre.org/data/definitions/78.html"
-      },
-      "issue_severity": "LOW",
-      "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 682,
-      "line_range": [
-        682
-      ],
-      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
-      "test_id": "B603",
-      "test_name": "subprocess_without_shell_equals_true"
     }
   ]
 }

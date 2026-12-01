@@ -354,6 +354,7 @@ By default, *now vis* runs on *localhost:5000*, which conflicts with a built-in 
 $ now vis -p 5001
 ```
 The *--host* option changes the address the server binds to, so the interface can be reached from another machine, *-d* runs the server in debug mode, and *--dir* points to a provenance database in another directory.
+The server answers only requests addressed to `localhost`, to a loopback address or to the *--host* value (bound to every interface, as with `--host 0.0.0.0`, also to any IP address, but to no other name), and refuses requests that other web pages send through the browser; the commands of the interface (restore, push, pull, the exports) and the changes to its remotes run only for its own page.
 
 
 Explore this tutorial to master the [Visualization Tool](https://github.com/gems-uff/noworkflow/wiki#visualization-tool)

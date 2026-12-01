@@ -363,9 +363,9 @@ the history when the store has experiments or no trial; and the Jupyter
 extension, which only `build:lib`
 type-checks (codemirror and `@jupyterlab/*` are its packages). A change to
 one of these is exercised by hand: `uv run --no-sync now vis -p <port>
---dir <scratch>/bt/two_trials0/project` from inside that project, with
-`.venv/bin` on the `PATH` (the `/commands/*` routes run a bare `now`
-without `--dir`, #356, and answer empty otherwise), open
+--dir <scratch>/bt/two_trials0/project` from inside that project (the
+`/commands/*` routes run `now` without `--dir`, #356, and answer empty
+otherwise), open
 `http://127.0.0.1:<port>/`, and write in the PR what was done and what came
 out. CI does not run the comparison: its result is a list of differences
 to read, not a verdict, and every intended change to a view is one.

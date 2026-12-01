@@ -23,6 +23,9 @@ def run(path=None, browser=False, port=5000, debug=False, host="localhost"):
     from ..vis.views import app
 
     app.dir = path or os.getcwd()
+    # The request guard accepts this name as the server's, besides the
+    # loopback (#220)
+    app.config["NOW_VIS_HOST"] = host
     app.run(port=port, debug=debug, threaded=True, host=host)
 
 

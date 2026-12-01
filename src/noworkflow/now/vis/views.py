@@ -7,17 +7,22 @@
 from __future__ import absolute_import, division, print_function, unicode_literals
 
 import difflib
+import functools
 import io
+import ipaddress
 import json
 import os
+import re
 
 # Runs now for the /commands/* routes
 import subprocess  # nosec B404
+import sys
 from io import BytesIO
 from io import BytesIO as IO
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
-from flask import Response, jsonify, render_template, request, send_file
+from flask import Response, abort, jsonify, render_template, request, send_file
 
 from ..cmd.cmd_diff import Diff as DiffCMD
 from ..ipython.dotmagic import DotDisplay
@@ -73,6 +78,255 @@ class WebServer(object):
 
 app = WebServer().app  # pylint: disable=invalid-name
 app.config["MAX_CONTENT_LENGTH"] = 1600 * 1024 * 1024
+# The address `now vis --host` binds to (cmd_vis.run sets it): besides the
+# loopback, the one name a request may give the server (#220).
+app.config["NOW_VIS_HOST"] = "localhost"
+
+
+# The request guard (#220). `now vis` has no authentication, and every web
+# page open in the user's browser can send it requests. What tells them
+# apart is what a browser says of each request, which no page can forge:
+# the server it names (Host) and the page it comes from (Origin, Referer,
+# Sec-Fetch-Site).
+
+# A Host header: a name or an IP address (IPv6 in brackets) and an optional
+# port. Credentials, a path or spaces are never in the Host a browser sends.
+HOST_HEADER = re.compile(
+    r"(?P<name>\[[0-9A-Fa-f:.]+\]|[^\s\[\]/\\@:?#]+)(?::(?P<port>[0-9]{1,5}))?"
+)
+DEFAULT_PORTS = {"http": 80, "https": 443}
+# The Sec-Fetch-Site of a request that no page of another origin made: the
+# vis page itself, or the user (the address bar, a bookmark, `now vis -b`).
+OWN_SITES = ("same-origin", "none")
+
+
+def canonical_host(name):
+    """A host as the guard compares it: lowercase, and an IP address in its
+    canonical form, without brackets"""
+    name = name.lower()
+    if name.startswith("[") and name.endswith("]"):
+        name = name[1:-1]
+    try:
+        return str(ipaddress.ip_address(name))
+    except ValueError:
+        return name
+
+
+def address_of(name):
+    """The IP address a canonical host is, or None for a DNS name"""
+    try:
+        return ipaddress.ip_address(name)
+    except ValueError:
+        return None
+
+
+def is_loopback(name):
+    """Whether a canonical host always means this machine"""
+    if name == "localhost":
+        return True
+    address = address_of(name)
+    if address is None:
+        return False
+    mapped = getattr(address, "ipv4_mapped", None)
+    return address.is_loopback or (mapped is not None and mapped.is_loopback)
+
+
+def names_this_server(name):
+    """Whether a request whose Host is ``name`` (canonical) may reach the vis
+
+    The loopback does, and so does the address ``now vis --host`` binds to.
+    A page that rebinds its own DNS name to this machine sends that name,
+    which is neither. A server bound to every interface (``--host 0.0.0.0``
+    or ``::``) also answers any IP address, the way a client on another
+    machine reaches it without a name: DNS rebinding needs a DNS name.
+    """
+    if is_loopback(name):
+        return True
+    bound = canonical_host(app.config.get("NOW_VIS_HOST") or "")
+    if name == bound:
+        return True
+    bound_address = address_of(bound)
+    wildcard = bound == "" or (
+        bound_address is not None and bound_address.is_unspecified
+    )
+    return wildcard and address_of(name) is not None
+
+
+def own_origin():
+    """The origin of the request's server, ``(scheme, host, port)``, as its
+    Host header names it; None when that Host is missing, malformed or does
+    not name this server"""
+    match = HOST_HEADER.fullmatch(request.environ.get("HTTP_HOST") or "")
+    if match is None:
+        return None
+    name = canonical_host(match.group("name"))
+    if not names_this_server(name):
+        return None
+    scheme = request.scheme
+    port = match.group("port")
+    return scheme, name, int(port) if port else DEFAULT_PORTS.get(scheme)
+
+
+def origin_of(url):
+    """The origin of an Origin or Referer value, ``(scheme, host, port)``;
+    None when it has none (``null``, a malformed URL, credentials)"""
+    if "\\" in url:
+        return None
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    if not parts.hostname or parts.username is not None:
+        return None
+    scheme = parts.scheme.lower()
+    if port is None:
+        port = DEFAULT_PORTS.get(scheme)
+    return scheme, canonical_host(parts.hostname), port
+
+
+@app.before_request
+def refuse_foreign_requests():
+    """Answer 403, on every route and for every method, to a request that
+    did not come from the vis or from the user (#220)
+
+    - The Host must name this server (``names_this_server``). This stops
+      DNS rebinding, where a page reads the vis under its own DNS name.
+    - An Origin and a Referer, when the request has them, must be the
+      origin of the server, and a Sec-Fetch-Site must say that the vis
+      page or the user sent the request. This stops a page of another site,
+      or of another port of this machine, from using the user's browser to
+      send requests that carry them.
+
+    A request that carries none of them passes here (a client that is not
+    a browser, a navigation the user started); the routes that run ``now``
+    ask for more (``from_the_vis_page``).
+    """
+    own = own_origin()
+    if own is None:
+        abort(403, "The Host of the request does not name this server.")
+    for header in ("Origin", "Referer"):
+        value = request.headers.get(header)
+        if value is not None and origin_of(value) != own:
+            abort(403, "The {} of the request is another origin.".format(header))
+    site = request.headers.get("Sec-Fetch-Site")
+    if site is not None and site not in OWN_SITES:
+        abort(403, "The request comes from another site.")
+
+
+def from_the_vis_page():
+    """Whether the request shows that the vis page itself sent it
+
+    A browser marks the requests a page sends to its own server with
+    ``Sec-Fetch-Site: same-origin``, and every current browser sends that
+    header to a loopback server. Where it sends none (an older browser, a
+    server reached by a plain ``http`` address of the network), the page
+    is named by its Origin or Referer. A request with none of them may come
+    from another site that hid its Referer (an image, a link opened from
+    another application), so it never runs ``now`` nor changes the store
+    through a route only the vis page calls.
+    """
+    site = request.headers.get("Sec-Fetch-Site")
+    if site is not None:
+        return site == "same-origin"
+    own = own_origin()
+    named = [
+        request.headers[header]
+        for header in ("Origin", "Referer")
+        if header in request.headers
+    ]
+    return (
+        own is not None
+        and bool(named)
+        and all(origin_of(value) == own for value in named)
+    )
+
+
+def require_the_vis_page():
+    """Answer 403 unless the vis page itself sent the request"""
+    if not from_the_vis_page():
+        abort(403, "Only the page of the vis sends this request.")
+
+
+def vis_page_only(view):
+    """Mark a route that only the vis page calls and that changes the
+    store, a GET among them (the remotes): it answers 403 to any request
+    that does not show the vis page sent it, as ``run_now`` does. The
+    routes that ``now push`` and ``now pull`` call, which send no browser
+    header, are not marked."""
+
+    @functools.wraps(view)
+    def guarded(*args, **kwargs):
+        require_the_vis_page()
+        return view(*args, **kwargs)
+
+    return guarded
+
+
+def refuse(key, text, status):
+    """Stop the request: ``{key: text}`` is its JSON answer"""
+    response = jsonify({key: text})
+    response.status_code = status
+    abort(response)
+
+
+def run_now(args):
+    """Run ``now <args>`` for the vis page, and return the completed process
+
+    ``now`` is the server's own: this interpreter's noWorkflow, not the
+    ``now`` the PATH finds. ``-P`` keeps the working directory off
+    ``sys.path``, where ``-m`` would put it first: a file of the project
+    named like a module ``now`` imports (``json.py``, ``random.py``) would
+    run in its place. Each element of ``args`` reaches it as one argument,
+    and every value from the URL in it went through a check of its route
+    (``served_trial``, ``plain_argument``, ``is_server_url``). A request
+    that does not show that the vis page sent it is refused with 403,
+    whatever route it took.
+    """
+    require_the_vis_page()
+    argv = [sys.executable, "-P", "-m", "noworkflow", *args]
+    # No shell, the server's interpreter, and one argument per value, each
+    # checked by its route: no part of the URL becomes an option of `now`.
+    return subprocess.run(argv, capture_output=True)  # nosec B603
+
+
+# The id of a trial, as noWorkflow creates it (uuid4).
+TRIAL_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def served_trial(reference, key):
+    """The id of the trial ``reference`` names in the served store; a 404
+    answer under ``key`` when it names none
+
+    ``reference`` is any form ``now`` accepts (an id, a tag or a sequence
+    key, ``Trial.load_trial``), and the route passes the id it resolves to:
+    nothing of the URL reaches ``now`` in its place. An id of another form,
+    which a store imported from elsewhere may hold, is refused as well.
+    """
+    trial = Trial.load_trial(reference)
+    if trial is None or not TRIAL_ID.fullmatch(str(trial.id)):
+        refuse(key, "Trial not found", 404)
+    return trial.id
+
+
+def plain_argument(value, key):
+    """A URL segment as one argument of ``now``; a 400 answer under ``key``
+    when ``now`` would read it as an option (a leading ``-``) or when it
+    cannot be an argument (a NUL)"""
+    if value.startswith("-") or "\x00" in value:
+        refuse(key, "Invalid argument", 400)
+    return value
+
+
+def is_server_url(value):
+    """Whether ``value`` is the http(s) URL of a server"""
+    if "\x00" in value:
+        return False
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
 @app.after_request
@@ -764,7 +1018,7 @@ def execute_command_restore_trial(
     trial_id, skip_script, skip_modules, skip_files_access
 ):
     """Execute the command 'now restore' for a trial"""
-    restore_command = ("now restore " + trial_id).split()
+    restore_command = ["restore", served_trial(trial_id, "terminal_text")]
     if skip_script == "true":
         restore_command.append("-s")
     if skip_modules == "true":
@@ -772,7 +1026,7 @@ def execute_command_restore_trial(
     if skip_files_access == "true":
         restore_command.append("-a")
 
-    return restore_answer(subprocess.run(restore_command, capture_output=True))
+    return restore_answer(run_now(restore_command))
 
 
 @app.route(
@@ -780,16 +1034,20 @@ def execute_command_restore_trial(
 )
 def execute_command_restore_file(trial_id, file_to_restore, file_id, output_path):
     """Execute the command 'now restore' for a file"""
-    restore_command = ("now restore " + trial_id + " -f").split()
-    restore_command.append(file_to_restore)
+    restore_command = [
+        "restore",
+        served_trial(trial_id, "terminal_text"),
+        "-f",
+        plain_argument(file_to_restore, "terminal_text"),
+    ]
     if file_id != "false":
         restore_command.append("-i")
-        restore_command.append(file_id)
+        restore_command.append(plain_argument(file_id, "terminal_text"))
     if output_path != "false":
         restore_command.append("-t")
-        restore_command.append(output_path)
+        restore_command.append(plain_argument(output_path, "terminal_text"))
 
-    return restore_answer(subprocess.run(restore_command, capture_output=True))
+    return restore_answer(run_now(restore_command))
 
 
 def restore_answer(completed):
@@ -808,10 +1066,8 @@ def restore_answer(completed):
 @app.route("/commands/prov/<trial_id>")
 def execute_command_prov(trial_id):
     """Execute the command 'now export prov'"""
-    prov_command = ("now export prov " + trial_id).split()
-    sub_process_print = subprocess.run(prov_command, capture_output=True).stdout.decode(
-        "utf-8"
-    )
+    prov_command = ["export", "prov", served_trial(trial_id, "prov")]
+    sub_process_print = run_now(prov_command).stdout.decode("utf-8")
     if "(" in sub_process_print:
         return jsonify(prov=sub_process_print), 200
     return jsonify(prov="No prov to export"), 400
@@ -820,16 +1076,14 @@ def execute_command_prov(trial_id):
 @app.route("/commands/export/<trial_id>/<rules>/<hide_timestamps>")
 def execute_command_export(trial_id, rules, hide_timestamps):
     """Execute the command 'now export prolog'"""
-    export_command = ("now export prolog " + trial_id).split()
+    export_command = ["export", "prolog", served_trial(trial_id, "export")]
 
     if rules == "true":
         export_command.append("-r")
     if hide_timestamps == "true":
         export_command.append("-t")
 
-    sub_process_print = subprocess.run(
-        export_command, capture_output=True
-    ).stdout.decode("utf-8")
+    sub_process_print = run_now(export_command).stdout.decode("utf-8")
     return jsonify(export=sub_process_print), 200
 
 
@@ -855,7 +1109,7 @@ def execute_dataflow_export(
     eid,
 ):
     """Execute the command 'now export dataflow'"""
-    dataflow_command = ("now export dataflow " + trial_id).split()
+    dataflow_command = ["export", "dataflow", served_trial(trial_id, "dataflow")]
 
     if argument_T == "true":
         dataflow_command.append("-T")
@@ -871,7 +1125,7 @@ def execute_dataflow_export(
         dataflow_command.append("-hf")
     if wdf == "true":
         dataflow_command.append("-w")
-        dataflow_command.append(eid)
+        dataflow_command.append(dataflow_number(eid, 0, float("inf")))
 
     appendDataflowCommandWithParameters(dataflow_command, "-a", file_accesses, 0, 4, 1)
     appendDataflowCommandWithParameters(dataflow_command, "-e", evaluation, 0, 2, 1)
@@ -892,20 +1146,33 @@ def execute_dataflow_export(
     else:
         dataflow_command.append("prospective")
 
-    sub_process_print = subprocess.run(
-        dataflow_command, capture_output=True
-    ).stdout.decode("utf-8")
+    sub_process_print = run_now(dataflow_command).stdout.decode("utf-8")
     return jsonify(dataflow=sub_process_print), 200
+
+
+def dataflow_number(value, min_value, max_value, default_value=None):
+    """A number of the dataflow form as an argument of ``now``: the integer
+    written in the segment, ``default_value`` when it falls outside
+    ``[min_value, max_value]``, and a 400 answer when it is no integer or
+    falls outside with no default"""
+    try:
+        number = int(value)
+    except ValueError:
+        refuse("dataflow", "Invalid number", 400)
+    if min_value <= number <= max_value:
+        return str(number)
+    if default_value is None:
+        refuse("dataflow", "Invalid number", 400)
+    return str(default_value)
 
 
 def appendDataflowCommandWithParameters(
     export_command, command, parameter_value, min_value, max_value, default_value
 ):
     export_command.append(command)
-    if int(parameter_value) > max_value or int(parameter_value) < min_value:
-        export_command.append(str(default_value))
-    else:
-        export_command.append(str(parameter_value))
+    export_command.append(
+        dataflow_number(parameter_value, min_value, max_value, default_value)
+    )
 
 
 @app.route("/dataflow/evaluations/<trial_id>")
@@ -941,12 +1208,14 @@ def get_all_remotes():
 
 
 @app.route("/collab/remotes/add/<remote_name>/<path:remote_url>", methods=["Post"])
+@vis_page_only
 def add_remote(remote_name, remote_url):
     Remote.create(remote_url, remote_name)
     return jsonify(terminal_text="Remote " + remote_name + " added successfully"), 200
 
 
 @app.route("/collab/remotes/edit/<remote_new_name>/<path:remote_url>")
+@vis_page_only
 def edit_remote(remote_new_name, remote_url):
     remote_url_list = (
         relational.session.query(Remote.m)
@@ -967,6 +1236,7 @@ def edit_remote(remote_new_name, remote_url):
 
 
 @app.route("/collab/remotes/delete/<path:remote_url>")
+@vis_page_only
 def delete_remote(remote_url):
     remote_url_list = (
         relational.session.query(Remote.m)
@@ -984,12 +1254,22 @@ def delete_remote(remote_url):
     return jsonify(terminal_text="Remote " + remote_url + " deleted successfully"), 200
 
 
+# The commands of /commands/<collab_command>/<path:serverUrl> (#220). The
+# route also catches every /commands/ URL that no other route matches, and
+# `now` runs any subcommand it is given.
+COLLAB_COMMANDS = ("push", "pull")
+
+
 @app.route("/commands/<collab_command>/<path:serverUrl>")
 def execute_command_push_experiment(collab_command, serverUrl):
-    """Execute the command 'now push'"""
-    push_command = ("now " + collab_command + " --url " + serverUrl).split()
+    """Execute the command 'now push' or 'now pull'"""
+    if collab_command not in COLLAB_COMMANDS:
+        refuse("terminal_text", "Unknown command", 404)
+    if not is_server_url(serverUrl):
+        refuse("terminal_text", "Invalid server address", 400)
+    push_command = [collab_command, "--url", serverUrl]
 
-    sub_process = subprocess.run(push_command, capture_output=True)
+    sub_process = run_now(push_command)
     if len(sub_process.stderr):
         return jsonify(terminal_text="Invalid server address"), 400
 

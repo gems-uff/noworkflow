@@ -116,10 +116,15 @@ def unknown_trial_id(vis):
 
 @dataclasses.dataclass
 class Vis:
-    """The test client of the vis app and the project whose store it serves"""
+    """The test client of the vis app and the project whose store it serves
+
+    ``headers`` go with every request, under the ones a call passes: the
+    headers a browser adds, for the routes that ask for them (#220).
+    """
 
     client: object
     project: object
+    headers: dict = None
 
     @property
     def trial_ids(self):
@@ -134,8 +139,9 @@ class Vis:
         """POST ``route``: the response, its body read and closed"""
         return self._request(self.client.post, route, kwargs)
 
-    @staticmethod
-    def _request(method, route, kwargs):
+    def _request(self, method, route, kwargs):
+        if self.headers:
+            kwargs["headers"] = {**self.headers, **kwargs.get("headers", {})}
         response = method(route, **kwargs)
         response.get_data()
         response.close()

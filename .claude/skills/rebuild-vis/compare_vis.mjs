@@ -104,7 +104,7 @@ function findChrome(given) {
 // The environment of the e2e harness (clean_env in tests/e2e/harness.py):
 // the store records it, and PYTHONHASHSEED fixes the order of the DOT that
 // `now export dataflow` prints. The directory of `now` goes first on the
-// PATH: the /commands/* routes start a bare `now`.
+// PATH, as in the harness.
 function harnessEnv(root, now) {
   const dirs = [path.dirname(now), "/usr/bin", "/bin", "/usr/local/bin"];
   const git = spawnSync("which", ["git"], { encoding: "utf8" });

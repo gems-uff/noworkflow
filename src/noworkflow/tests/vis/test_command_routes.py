@@ -8,35 +8,38 @@ Covered, on the shared two-trial weather store (``vis``, read-only), with
 nothing is written): push and pull
 (``/commands/<collab_command>/<path:serverUrl>``), ``prov``, ``export``
 (Prolog), ``dataflow``, and the restore of a trial and of a file. Each URL
-is built the way ``history_graph.ts`` (``nowvis``) builds it. The tests
+is built the way ``history_graph.ts`` (``nowvis``) builds it, and requested
+the way the vis page requests it: a same-origin ``fetch`` (``FROM_THE_PAGE``;
+a route that starts ``now`` refuses any other request, #220). The tests
 check that ``now`` is called once, with the subcommand, the trial id and
 the flag each segment of the URL turns into, and the shape of the response:
 its status, its JSON key and the fake output decoded. They find the
-subcommand in the argv and check from there, never the whole list: #220
-replaces ``("now " + ...).split()`` with a list that starts with the
-interpreter. Trial ids, evaluation ids and file names come from the store.
+subcommand in the argv and check from there; ``now`` itself is the
+server's interpreter running ``-P -m noworkflow``, one argument per value.
+Trial ids, evaluation ids and file names come from the store.
+
+What a route refuses (#220), with a 4xx and without starting ``now``: a
+collab command other than push and pull (the collab route also catches
+every ``/commands/`` URL no other route matches, two that the frontend
+builds among them: a restore to an absolute target and a dataflow with an
+emptied number field), a trial reference that names no trial of the store
+(it reaches ``now`` as the id it resolves to), a segment ``now`` would
+read as an option, a server URL that is not http(s), a number of the
+dataflow form that is not an integer, and a request that does not come
+from the vis page. ``test_request_guard.py`` covers the guard that every
+route runs first (the Host, the Origin and the Referer).
 
 Known defects have a characterization of today's behavior and a
 ``_desired`` twin marked through ``known_defects``:
 
-- #220: the collab route runs any word after ``/commands/`` that no other
-  route matches as a ``now`` subcommand (two URLs the frontend builds land
-  there too: a restore to an absolute target and a dataflow with an emptied
-  number field), and ``now`` parses with ``parse_known_args``, so a
-  subcommand that takes no ``--url`` ignores it and runs; the argv is built
-  with ``split``, so spaces in a segment become arguments; and no ``Host``
-  or ``Origin`` is checked.
 - #356: ``now vis --dir P`` serves the store of P, but the
   commands run in the server's working directory. One test reproduces it
-  with the real ``now`` (skipped when the ``now`` on the PATH is not this
-  interpreter's).
+  with the real ``now``.
 
-Characterized only: a number that is not an integer in the dataflow URL
-raises ``ValueError`` (the form's number inputs clear most of them) and an
-unknown graph mode becomes ``prospective`` (which ``now export dataflow
--m`` rejects; the form's select never sends one); a restore of a file
-whose name has a ``/`` splits it across the route's segments
-(#365: the fix needs another URL, so no twin).
+Characterized only: an unknown graph mode becomes ``prospective`` (which
+``now export dataflow -m`` rejects; the form's select never sends one); a
+restore of a file whose name has a ``/`` splits it across the route's
+segments (#365: the fix needs another URL, so no twin).
 
 The two restore routes answer from the exit status of ``now restore``: 200
 when it is 0, 400 otherwise, with what it wrote on both streams as the
@@ -45,17 +48,18 @@ text, whatever that text says (#357 was the route reading the text for
 (measured on macOS with Python 3.11 to 3.15; Linux and Windows not run).
 """
 
-import os
-import shutil
+import dataclasses
 import sys
+import types
 from urllib.parse import quote
 
 import pytest
 
 from noworkflow.now.cmd.cmd_pull import Pull
 from noworkflow.now.cmd.cmd_push import Push
+from noworkflow.now.persistence.models import Trial
 from noworkflow.now.vis.views import app
-from noworkflow.tests.e2e.harness import same_path
+from noworkflow.tests.e2e.harness import NowProject, build_weather, same_path
 
 from .support import Defect, known_defects
 
@@ -64,6 +68,12 @@ SERVER = "http://127.0.0.1:5001"
 REMOTE = SERVER + "/experiments/remote-experiment"
 FOREIGN_HOST = "evil.example"
 FOREIGN_ORIGIN = "http://" + FOREIGN_HOST
+# What a browser adds to a fetch of the vis page to its own server (the
+# test client's server is http://localhost).
+FROM_THE_PAGE = {"Sec-Fetch-Site": "same-origin", "Referer": "http://localhost/"}
+# How `now` starts: the server's interpreter, running noWorkflow without the
+# working directory on sys.path.
+NOW = [sys.executable, "-P", "-m", "noworkflow"]
 
 # What the fake `now` prints; the non-ASCII letter shows the decoding.
 PRINTED = "[now] Pushed successfully: água\n"
@@ -123,40 +133,6 @@ NOT_TARGETS = ("notes.dat", "annotated/data1.dat")
 # Each signature ends with what the twin observes today (the status and the
 # calls, the argv, the cwd), so that a twin failing another way, a partial
 # fix included, is not taken for the known defect.
-UNKNOWN_COMMAND = Defect(
-    reason="#220: /commands/<collab_command>/<path:serverUrl> passes "
-    "collab_command to now without an allowlist, so any word after "
-    "/commands/ that no other route matches runs as a now subcommand "
-    "(now parses with parse_known_args: a subcommand without --url "
-    "ignores it)",
-    signature="ran now for a collab command other than push or pull: "
-    "200 after 1 call(s)",
-)
-SPACED_COMMAND = Defect(
-    reason="#220: the collab route checks no allowlist and builds its argv "
-    'with ("now " + collab_command + " --url " + serverUrl)'
-    ".split(), so a collab_command with spaces (push --dir x) adds "
-    "arguments of its own to now push",
-    signature="ran now for a collab command with spaces: 200 after 1 call(s)",
-)
-SPACED_TRIAL_ID = Defect(
-    reason="#220: the prov, export, dataflow and restore routes build their "
-    'argv with ("now ... " + trial_id).split(), so a trial id with '
-    "spaces becomes several arguments of now",
-    signature="split the trial id into arguments of now: the argv ends with "
-    "['--dir', 'elsewhere']",
-)
-FOREIGN_HOST_DEFECT = Defect(
-    reason="#220: now vis checks no Host header, so a page whose DNS name "
-    "rebinds to the loopback runs the /commands/* routes and reads "
-    "their answers",
-    signature="ran now for a request to a foreign Host: 200 after 1 call(s)",
-)
-FOREIGN_ORIGIN_DEFECT = Defect(
-    reason="#220: now vis checks no Origin header, so any page open in the "
-    "browser runs the /commands/* routes with a cross-site GET",
-    signature="ran now for a request from a foreign Origin: 200 after 1 call(s)",
-)
 VIS_COMMANDS_CWD = Defect(
     reason="#356: now vis --dir P connects the store of P "
     "and sets app.dir, but the /commands/* routes call "
@@ -164,6 +140,13 @@ VIS_COMMANDS_CWD = Defect(
     "server's working directory, on another store or on none",
     signature="ran now outside the served project: cwd None, no --dir",
 )
+
+
+@pytest.fixture
+def vis(vis):
+    """The vis of the shared two-trial store, requested as the vis page
+    requests it"""
+    return dataclasses.replace(vis, headers=FROM_THE_PAGE)
 
 
 def tail(args, word):
@@ -302,42 +285,97 @@ COMMAND_ROUTES = {
     "push": lambda vis: collab_url("push"),
     "pull": lambda vis: collab_url("pull"),
 }
-
-# Requests that reach the collab route with a command other than push or
-# pull, and the word that lands before --url. "run" and "debug" take the
-# segment after --url as the script to trace, and "demo" takes --dir and
-# starts by erasing that directory (#220); the recorder runs none of them.
-# "dot-dot" is a raw path that browsers normalize away and other clients
-# need not. The last two are URLs the frontend builds: a restore of a file
-# to an absolute target (the path converter refuses a segment that starts
-# with "/") and a dataflow whose "Visualization depth" was emptied (the
-# number input leaves "").
-UNKNOWN_COMMANDS = {
-    "gc": (lambda vis: collab_url("gc"), "gc"),
-    "restore": (lambda vis: collab_url("restore"), "restore"),
-    "export": (lambda vis: collab_url("export"), "export"),
-    "run": (lambda vis: collab_url("run"), "run"),
-    "debug": (lambda vis: collab_url("debug"), "debug"),
-    "demo": (lambda vis: collab_url("demo"), "demo"),
-    "dot-dot": (lambda vis: collab_url(".."), ".."),
-    "restore-file-to-an-absolute-target": (
-        lambda vis: restore_file_url(
-            first_trial(vis),
-            read_file(vis, first_trial(vis)),
-            target="/restored/data1.dat",
-        ),
-        "restore",
-    ),
-    "dataflow-with-an-emptied-number": (
-        lambda vis: dataflow_url(first_trial(vis), depth=""),
-        "dataflow",
-    ),
+# The subcommand of `now` each of them runs.
+SUBCOMMANDS = {
+    "prov": "export",
+    "export": "export",
+    "dataflow": "export",
+    "restore-trial": "restore",
+    "restore-file": "restore",
+    "push": "push",
+    "pull": "pull",
 }
 
-# The routes the Host and Origin twins send a foreign request to.
+# Requests that reach the collab route with a command other than push or
+# pull. Before #220 each ran as a subcommand of `now`: "run" and "debug"
+# take the segment after --url as the script to trace, and "demo" takes
+# --dir and starts by erasing that directory. "dot-dot" is a raw path that
+# browsers normalize away and other clients need not. The last two are URLs
+# the frontend builds: a restore of a file to an absolute target (the path
+# converter refuses a segment that starts with "/") and a dataflow whose
+# "Visualization depth" was emptied (the number input leaves "").
+UNKNOWN_COMMANDS = {
+    "gc": lambda vis: collab_url("gc"),
+    "restore": lambda vis: collab_url("restore"),
+    "export": lambda vis: collab_url("export"),
+    "run": lambda vis: collab_url("run"),
+    "debug": lambda vis: collab_url("debug"),
+    "demo": lambda vis: collab_url("demo"),
+    "dot-dot": lambda vis: collab_url(".."),
+    "restore-file-to-an-absolute-target": lambda vis: restore_file_url(
+        first_trial(vis),
+        read_file(vis, first_trial(vis)),
+        target="/restored/data1.dat",
+    ),
+    "dataflow-with-an-emptied-number": lambda vis: dataflow_url(
+        first_trial(vis), depth=""
+    ),
+}
+# Words that differ from push or pull by a letter, the case, or a character
+# around them, as the path segment carries them.
+LOOKALIKES = {
+    "upper-case": "PUSH",
+    "capitalized": "Pull",
+    "a-letter-more": "pushx",
+    "a-letter-less": "pul",
+    "a-trailing-space": quote("push "),
+    "a-leading-tab": quote("\tpull"),
+    "a-trailing-newline": quote("push\n"),
+    "a-semicolon": quote("push;gc"),
+    "an-encoded-nul": quote("push\x00"),
+}
+# Server URLs that are not the http(s) URL of a server: options of `now`,
+# other schemes, no scheme, no host.
+NOT_SERVER_URLS = {
+    "dir-option": "--dir=elsewhere",
+    "help-option": "-h",
+    "file-scheme": "file:///etc/hosts",
+    "ftp-scheme": "ftp://127.0.0.1:5001/experiments/x",
+    "no-scheme": "127.0.0.1:5001/experiments/x",
+    "no-host": "http:///experiments/x",
+}
+
+# The routes the guard tests send a request to.
 GUARDED_ROUTES = {
     "push": lambda vis: collab_url("push"),
     "restore-trial": lambda vis: restore_trial_url(first_trial(vis)),
+}
+
+# The routes that take a trial, built for any reference to it.
+TRIAL_ROUTES = {
+    "prov": lambda vis, ref: "/commands/prov/" + ref,
+    "export": lambda vis, ref: export_url(ref),
+    "dataflow": lambda vis, ref: dataflow_url(ref),
+    "restore-trial": lambda vis, ref: restore_trial_url(ref),
+    "restore-file": lambda vis, ref: restore_file_url(
+        ref, read_file(vis, first_trial(vis))
+    ),
+}
+# References that name no trial: an id followed by options of `now`, an
+# option alone, and an id with a character around it. Each one either
+# reached `now` split into several arguments or would be read as an option.
+NOT_TRIALS = {
+    "id-then-dir": lambda tid: tid + " --dir elsewhere",
+    "dir-option": lambda tid: "--dir=elsewhere",
+    "help-option": lambda tid: "-h",
+    "id-then-tab": lambda tid: tid + "\t-h",
+    "id-then-newline": lambda tid: tid + "\n--dir=elsewhere",
+}
+# The forms of a trial reference `now` accepts besides the id
+# (Trial.load_trial): a tag and the sequence key.
+TRIAL_FORMS = {
+    "tag": lambda vis, tid: vis.project.tags(tid)[0]["name"],
+    "sequence-key": lambda vis, tid: str(vis.project.trial(tid)["sequence_key"]),
 }
 
 
@@ -392,21 +430,20 @@ def test_collab_route_answers_400_on_an_invalid_experiment(vis, commands, comman
 
 
 @pytest.mark.parametrize("name", list(UNKNOWN_COMMANDS))
-def test_collab_route_with_another_command(vis, commands, name):
-    """Characterization (#220): any other word runs as a subcommand"""
-    build, word = UNKNOWN_COMMANDS[name]
-    commands.completed.stdout = PRINTED.encode("utf-8")
-    answer = vis.json(build(vis))
-    args = commands.only_call.args
-    assert word in args[: args.index("--url")], "no {} before --url".format(word)
-    assert answer == {"terminal_text": PRINTED}, "the answer of the route"
+def test_collab_route_answers_404_for_another_command(vis, commands, name):
+    """Another word after ``/commands/`` is no route: 404, as the text"""
+    response = vis.get(UNKNOWN_COMMANDS[name](vis))
+    assert commands.calls == [], "subprocess.run calls"
+    assert response.status_code == 404, "status"
+    assert response.get_json() == {"terminal_text": "Unknown command"}, (
+        "the answer of the route"
+    )
 
 
 @pytest.mark.parametrize("name", list(UNKNOWN_COMMANDS))
-@known_defects(UNKNOWN_COMMAND)
-def test_collab_route_with_another_command_desired(vis, commands, name):
+def test_collab_route_refuses_commands_other_than_push_and_pull(vis, commands, name):
     """A collab command other than push or pull is refused, nothing runs"""
-    route = UNKNOWN_COMMANDS[name][0](vis)
+    route = UNKNOWN_COMMANDS[name](vis)
     response = vis.get(route)
     assert refused(response, commands), (
         "ran now for a collab command other than push or pull: {}, GET {}".format(
@@ -415,18 +452,34 @@ def test_collab_route_with_another_command_desired(vis, commands, name):
     )
 
 
-def test_collab_route_with_spaces_in_the_command(vis, commands):
-    """Characterization (#220): the spaces split into arguments of now"""
-    vis.json(collab_url(quote("push --dir x")))
-    args = commands.only_call.args
-    assert value_of(args, "--dir") == "x", "the argument the spaces made"
-    assert args.index("push") < args.index("--dir") < args.index("--url"), (
-        "push, its injected --dir, then --url"
+@pytest.mark.parametrize("name", list(LOOKALIKES))
+def test_collab_route_refuses_lookalikes_of_push_and_pull(vis, commands, name):
+    """Only the words push and pull, as they are, run a collab command"""
+    route = collab_url(LOOKALIKES[name])
+    response = vis.get(route)
+    assert refused(response, commands), "GET {}: {}".format(
+        route, outcome(response, commands)
     )
 
 
-@known_defects(SPACED_COMMAND)
-def test_collab_route_with_spaces_in_the_command_desired(vis, commands):
+@pytest.mark.parametrize("command", ["push", "pull"])
+@pytest.mark.parametrize("name", list(NOT_SERVER_URLS))
+def test_collab_route_refuses_a_server_url_that_is_not_http(
+    vis, commands, name, command
+):
+    """push and pull take the http(s) URL of a server, nothing else: an
+    option of ``now``, another scheme or no host is refused with 400"""
+    route = collab_url(command, NOT_SERVER_URLS[name])
+    response = vis.get(route)
+    assert refused(response, commands), "GET {}: {}".format(
+        route, outcome(response, commands)
+    )
+    assert response.get_json() == {"terminal_text": "Invalid server address"}, (
+        "the answer of the route"
+    )
+
+
+def test_collab_route_refuses_a_command_with_spaces(vis, commands):
     """A collab command with spaces is refused, and nothing runs"""
     route = collab_url(quote("push --dir x"))
     response = vis.get(route)
@@ -437,21 +490,23 @@ def test_collab_route_with_spaces_in_the_command_desired(vis, commands):
     )
 
 
-@pytest.mark.parametrize("name", list(GUARDED_ROUTES))
-def test_command_route_for_a_foreign_host(vis, commands, name):
-    """Characterization (#220): a request to another Host runs now"""
-    response = vis.get(GUARDED_ROUTES[name](vis), base_url="http://" + FOREIGN_HOST)
-    assert response.request.host == FOREIGN_HOST, "the Host that was sent"
-    assert len(commands.calls) == 1, "subprocess.run calls"
-    assert response.status_code == 200, "status"
+@pytest.mark.parametrize("name", list(COMMAND_ROUTES))
+def test_command_route_runs_the_servers_own_noworkflow(vis, commands, name):
+    """``now`` is this interpreter running ``-P -m noworkflow``, whatever
+    ``now`` the PATH would find, with the subcommand right after it"""
+    vis.get(COMMAND_ROUTES[name](vis))
+    args = commands.only_call.args
+    assert isinstance(args, list), "the argv is a list"
+    assert args[: len(NOW)] == NOW, "how now starts"
+    assert args[len(NOW)] == SUBCOMMANDS[name], "the subcommand"
 
 
 @pytest.mark.parametrize("name", list(GUARDED_ROUTES))
-@known_defects(FOREIGN_HOST_DEFECT)
-def test_command_route_for_a_foreign_host_desired(vis, commands, name):
+def test_command_route_refuses_a_foreign_host(vis, commands, name):
     """A request whose Host is not the server's is refused, nothing runs"""
     route = GUARDED_ROUTES[name](vis)
     response = vis.get(route, base_url="http://" + FOREIGN_HOST)
+    assert response.request.host == FOREIGN_HOST, "the Host that was sent"
     assert refused(response, commands), (
         "ran now for a request to a foreign Host: {}, GET {}".format(
             outcome(response, commands), route
@@ -460,17 +515,7 @@ def test_command_route_for_a_foreign_host_desired(vis, commands, name):
 
 
 @pytest.mark.parametrize("name", list(GUARDED_ROUTES))
-def test_command_route_from_a_foreign_origin(vis, commands, name):
-    """Characterization (#220): a cross-site request runs now"""
-    response = vis.get(GUARDED_ROUTES[name](vis), headers={"Origin": FOREIGN_ORIGIN})
-    assert response.request.host == "localhost", "the Host is the server's"
-    assert len(commands.calls) == 1, "subprocess.run calls"
-    assert response.status_code == 200, "status"
-
-
-@pytest.mark.parametrize("name", list(GUARDED_ROUTES))
-@known_defects(FOREIGN_ORIGIN_DEFECT)
-def test_command_route_from_a_foreign_origin_desired(vis, commands, name):
+def test_command_route_refuses_a_foreign_origin(vis, commands, name):
     """A request from another Origin is refused, and nothing runs"""
     route = GUARDED_ROUTES[name](vis)
     response = vis.get(route, headers={"Origin": FOREIGN_ORIGIN})
@@ -479,6 +524,30 @@ def test_command_route_from_a_foreign_origin_desired(vis, commands, name):
             outcome(response, commands), route
         )
     )
+
+
+@pytest.mark.parametrize("name", list(GUARDED_ROUTES))
+def test_command_route_refuses_a_request_that_names_no_page(vis, commands, name):
+    """A request with no Origin, no Referer and no Sec-Fetch-Site may come
+    from another site that hid its Referer (an image with
+    ``referrerpolicy="no-referrer"``): it never runs ``now``"""
+    bare = dataclasses.replace(vis, headers=None)
+    route = GUARDED_ROUTES[name](vis)
+    response = bare.get(route)
+    assert response.status_code == 403, "status"
+    assert commands.calls == [], "subprocess.run calls"
+
+
+@pytest.mark.parametrize("name", list(GUARDED_ROUTES))
+def test_command_route_refuses_a_navigation_from_outside_the_vis(vis, commands, name):
+    """``Sec-Fetch-Site: none`` is a request the user started outside any
+    page (a link opened from another application, the address bar): the
+    vis page never sends it, so it never runs ``now``"""
+    bare = dataclasses.replace(vis, headers=None)
+    route = GUARDED_ROUTES[name](vis)
+    response = bare.get(route, headers={"Sec-Fetch-Site": "none"})
+    assert response.status_code == 403, "status"
+    assert commands.calls == [], "subprocess.run calls"
 
 
 # now export prov: /commands/prov/<trial_id>
@@ -504,18 +573,55 @@ def test_prov_route_answers_400_without_a_parenthesis(vis, commands, printed):
     assert answer == {"prov": "No prov to export"}, "the answer of the route"
 
 
-def test_prov_route_with_spaces_in_the_trial_id(vis, commands):
-    """Characterization (#220): the spaces split into arguments of now"""
-    trial_id = first_trial(vis)
-    commands.completed.stdout = PROV.encode("utf-8")
-    vis.json("/commands/prov/" + quote(trial_id + " --dir elsewhere"))
-    command = tail(commands.only_call.args, "export")
-    assert trial_id in command, "the trial id alone"
-    assert value_of(command, "--dir") == "elsewhere", "the injected --dir"
+@pytest.mark.parametrize("reference", list(NOT_TRIALS))
+@pytest.mark.parametrize("name", list(TRIAL_ROUTES))
+def test_a_trial_id_never_reaches_now_as_more_than_one_argument(
+    vis, commands, name, reference
+):
+    """A reference that names no trial of the store, options of ``now``
+    around an id included, is refused with 404 under the route's key, and
+    nothing runs"""
+    whole = NOT_TRIALS[reference](first_trial(vis))
+    route = TRIAL_ROUTES[name](vis, quote(whole, safe=""))
+    response = vis.get(route)
+    assert refused(response, commands), "GET {}: {}".format(
+        route, outcome(response, commands)
+    )
+    assert response.status_code == 404, "status"
+    assert list(response.get_json().values()) == ["Trial not found"], (
+        "the answer of the route"
+    )
 
 
-@known_defects(SPACED_TRIAL_ID)
-def test_prov_route_with_spaces_in_the_trial_id_desired(vis, commands):
+@pytest.mark.parametrize("form", list(TRIAL_FORMS))
+@pytest.mark.parametrize("name", list(TRIAL_ROUTES))
+def test_command_route_runs_now_on_the_id_of_the_trial_it_names(
+    vis, commands, name, form
+):
+    """A tag or a sequence key, the other forms ``now`` accepts, names the
+    trial, and ``now`` gets its id"""
+    trial_id = vis.trial_ids[-1]
+    reference = TRIAL_FORMS[form](vis, trial_id)
+    assert reference != trial_id, "the form differs from the id"
+    vis.get(TRIAL_ROUTES[name](vis, reference))
+    args = commands.only_call.args
+    assert trial_id in args, "the id of the trial"
+    assert reference not in args, "the reference itself"
+
+
+def test_command_route_refuses_a_trial_whose_id_is_not_a_uuid(
+    vis, commands, monkeypatch
+):
+    """A store imported from elsewhere may hold any trial id: one that is
+    not the id noWorkflow creates is refused, so it never reaches ``now``
+    as an option"""
+    forged = types.SimpleNamespace(id="--dir=elsewhere")
+    monkeypatch.setattr(Trial, "load_trial", classmethod(lambda cls, ref: forged))
+    response = vis.get("/commands/prov/" + first_trial(vis))
+    assert refused(response, commands), outcome(response, commands)
+
+
+def test_prov_route_refuses_a_trial_id_with_spaces(vis, commands):
     """A trial id with spaces is refused or reaches now as one argument"""
     whole = first_trial(vis) + " --dir elsewhere"
     route = "/commands/prov/" + quote(whole)
@@ -628,17 +734,32 @@ def test_dataflow_route_with_an_unknown_mode(vis, commands):
 
 
 @pytest.mark.parametrize("depth", ["1.5", "1.0"])
-def test_dataflow_route_with_a_number_that_is_not_an_integer(vis, commands, depth):
-    """Characterization: ``int()`` of the segment raises, nothing runs
+def test_dataflow_route_refuses_a_number_that_is_not_an_integer(vis, commands, depth):
+    """A number segment that is not an integer is refused with 400, and
+    nothing runs
 
     The form's number inputs (min 0, step 1) clear a value that fails HTML
     validation, such as ``1.5``; a whole number written ``1.0`` passes it
-    and raises the same way (read from the HTML rules, not run in a
-    browser).
+    (read from the HTML rules, not run in a browser).
     """
-    with pytest.raises(ValueError, match="invalid literal for int"):
-        vis.get(dataflow_url(first_trial(vis), depth=depth))
-    assert commands.calls == [], "subprocess.run calls"
+    response = vis.get(dataflow_url(first_trial(vis), depth=depth))
+    assert refused(response, commands), outcome(response, commands)
+    assert response.get_json() == {"dataflow": "Invalid number"}, (
+        "the answer of the route"
+    )
+
+
+@pytest.mark.parametrize("evaluation_id", ["--dir=elsewhere", "-1", "1.5", "x"])
+def test_dataflow_route_refuses_an_evaluation_id_that_is_not_a_number(
+    vis, commands, evaluation_id
+):
+    """The id after ``-w`` is a non-negative integer, or the request is
+    refused with 400 and nothing runs"""
+    route = dataflow_url(first_trial(vis), evaluation_id=quote(evaluation_id))
+    response = vis.get(route)
+    assert refused(response, commands), "GET {}: {}".format(
+        route, outcome(response, commands)
+    )
 
 
 # now restore: /commands/restore/trial/<trial_id>/<skip_script>/...
@@ -778,25 +899,68 @@ def test_restore_file_route_with_a_file_in_a_subdirectory(vis, commands):
     assert value_of(command, "-t") == "false/false", "the target"
 
 
+@pytest.mark.parametrize(
+    "value",
+    ["-h", "--target=elsewhere", "data1.dat\x00"],
+    ids=["help-option", "target-option", "nul"],
+)
+@pytest.mark.parametrize("field", ["name", "file_id", "target"])
+def test_restore_file_route_refuses_a_value_now_cannot_take_as_one_argument(
+    vis, commands, field, value
+):
+    """A field of the "Restore file" form that ``now restore -f`` would read
+    as an option, or that holds a NUL, is refused with 400, and nothing
+    runs"""
+    trial_id = first_trial(vis)
+    fields = {"name": read_file(vis, trial_id), "file_id": "false", "target": "false"}
+    fields[field] = quote(value, safe="")
+    route = restore_file_url(trial_id, **fields)
+    response = vis.get(route)
+    assert refused(response, commands), "GET {}: {}".format(
+        route, outcome(response, commands)
+    )
+    assert response.get_json() == {"terminal_text": "Invalid argument"}, (
+        "the answer of the route"
+    )
+
+
+# The `now` of a command: noWorkflow, never a module of the served project
+
+# Modules of the standard library that `now` imports, as a project may name
+# its own files; each one writes a marker when it is imported.
+SHADOWING = ("json", "random", "logging")
+
+
+def test_a_vis_command_runs_noworkflow_never_a_module_of_the_served_project(
+    vis_for, tmp_path, monkeypatch
+):
+    """With the real ``now``, in a project that holds ``json.py``,
+    ``random.py`` and ``logging.py``: the export answers the PROV document
+    and none of them runs
+
+    ``python -m`` puts its working directory first on ``sys.path``, and the
+    command runs in the project; ``-P`` leaves it out.
+    """
+    project = build_weather(NowProject(tmp_path / "shadowed"))
+    markers = {name: project.path / (name + ".imported") for name in SHADOWING}
+    for name, marker in markers.items():
+        project.write(name + ".py", "open({!r}, 'w').close()\n".format(str(marker)))
+    vis = dataclasses.replace(vis_for(project), headers=FROM_THE_PAGE)
+    monkeypatch.setattr(app, "dir", str(project.path), raising=False)
+    monkeypatch.chdir(project.path)
+    response = vis.get("/commands/prov/" + vis.trial_ids[-1])
+    imported = sorted(name for name, marker in markers.items() if marker.exists())
+    assert imported == [], "modules of the project that now imported"
+    assert response.status_code == 200, "status"
+    # A boolean: a PROV document names the user and the hostname.
+    exported = "(" in response.get_json()["prov"]
+    assert exported, "no PROV"
+
+
 # now vis --dir: which store the commands run on
 
 
-@pytest.fixture
-def now_on_path():
-    """Skip unless ``subprocess.run(["now", ...])`` runs this interpreter's"""
-    found = shutil.which("now")
-    mine = shutil.which("now", path=os.path.dirname(sys.executable))
-    if not (found and mine and os.path.samefile(found, mine)):
-        pytest.skip(
-            "the `now` on the PATH is not the console script next to {}".format(
-                sys.executable
-            )
-        )
-
-
-def test_prov_route_runs_now_where_the_server_runs(
-    vis, now_on_path, tmp_path, monkeypatch
-):
+def test_prov_route_runs_now_where_the_server_runs(vis, tmp_path, monkeypatch):
     """Characterization (#356) with the real ``now``
 
     The vis serves the project's store, as ``now vis --dir <project>`` does,

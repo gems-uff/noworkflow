@@ -277,6 +277,9 @@ neither executes:
   only push and pull create are added through the models or in SQL, and
   the `/commands/*` routes that start `now` run with `subprocess.run`
   replaced, so only the argv they build and how they answer are checked.
+  The request guard (#220) runs there on the headers each test writes;
+  what a real browser sends it (Sec-Fetch-Site, Referer, Origin) reaches
+  it only under the browser tests, from Chrome alone.
   The JavaScript, and the server's pages, run only in the `vis-browser`
   job of `ci.yml` (`src/noworkflow/tests/browser/`,
   marked `browser`, deselected on every other leg): `now vis` on a real
@@ -419,9 +422,8 @@ neither executes:
   name imported from another module escapes it: the graph cache's
   `pickle.loads` (`models/graphs/structures.py`) takes `pickle` from
   `utils/cross_version.py`, and the B403 entries of that module are its
-  only trace. A program named in a variable argv escapes B607 (the bare
-  `now` of the vis routes), and no check flags a `subprocess` call without
-  a timeout. The frontend and the workflows are CodeQL's.
+  only trace. A program named in a variable argv escapes B607, and no
+  check flags a `subprocess` call without a timeout. The frontend and the workflows are CodeQL's.
 
 When a change touches one of these, run it by hand and write what you ran,
 and what came out, in the PR.
