@@ -30,6 +30,8 @@
     "packages/*"
   ],
   "overrides": {
+    "minimatch@^10": "~11.0.10",
+    "glob@^13": "~14.0.7",
     "nx": {
       "undici": "~7.30.1"
     }
