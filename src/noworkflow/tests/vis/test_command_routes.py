@@ -29,12 +29,9 @@ dataflow form that is not an integer, and a request that does not come
 from the vis page. ``test_request_guard.py`` covers the guard that every
 route runs first (the Host, the Origin and the Referer).
 
-Known defects have a characterization of today's behavior and a
-``_desired`` twin marked through ``known_defects``:
-
-- #356: ``now vis --dir P`` serves the store of P, but the
-  commands run in the server's working directory. One test reproduces it
-  with the real ``now``.
+``now`` runs in the directory of the store ``now vis`` serves (``app.dir``,
+#356), wherever the server was started; one test checks it with the real
+``now``.
 
 Characterized only: an unknown graph mode becomes ``prospective`` (which
 ``now export dataflow -m`` rejects; the form's select never sends one); a
@@ -49,19 +46,19 @@ text, whatever that text says (#357 was the route reading the text for
 """
 
 import dataclasses
+import os
 import sys
 import types
 from urllib.parse import quote
 
 import pytest
 
+from noworkflow.now.cmd import cmd_vis
 from noworkflow.now.cmd.cmd_pull import Pull
 from noworkflow.now.cmd.cmd_push import Push
 from noworkflow.now.persistence.models import Trial
 from noworkflow.now.vis.views import app
 from noworkflow.tests.e2e.harness import NowProject, build_weather, same_path
-
-from .support import Defect, known_defects
 
 # A remote as `now push` records it: the server and the experiment.
 SERVER = "http://127.0.0.1:5001"
@@ -129,17 +126,6 @@ CLAMPS = [
 SKIP_FLAGS = ("-s", "-l", "-a")
 # Targets of a file restore whose path contains "not".
 NOT_TARGETS = ("notes.dat", "annotated/data1.dat")
-
-# Each signature ends with what the twin observes today (the status and the
-# calls, the argv, the cwd), so that a twin failing another way, a partial
-# fix included, is not taken for the known defect.
-VIS_COMMANDS_CWD = Defect(
-    reason="#356: now vis --dir P connects the store of P "
-    "and sets app.dir, but the /commands/* routes call "
-    "subprocess.run with neither cwd nor --dir, so now runs in the "
-    "server's working directory, on another store or on none",
-    signature="ran now outside the served project: cwd None, no --dir",
-)
 
 
 @pytest.fixture
@@ -960,41 +946,57 @@ def test_a_vis_command_runs_noworkflow_never_a_module_of_the_served_project(
 # now vis --dir: which store the commands run on
 
 
-def test_prov_route_runs_now_where_the_server_runs(vis, tmp_path, monkeypatch):
-    """Characterization (#356) with the real ``now``
-
-    The vis serves the project's store, as ``now vis --dir <project>`` does,
-    from an empty directory: the export finds no store there. The control
-    runs the same request from the project directory.
-    """
+def test_prov_route_exports_the_served_store_wherever_the_server_runs(
+    vis, tmp_path, monkeypatch
+):
+    """With the real ``now``: the vis serves the project's store, as ``now
+    vis --dir <project>`` does, and the export reads that store from an
+    empty working directory as from the project's own"""
     route = "/commands/prov/" + vis.trial_ids[-1]
-    monkeypatch.setattr(app, "dir", str(vis.project.path), raising=False)
+    monkeypatch.setattr(app, "dir", str(vis.project.path))
+    for where, cwd in (("elsewhere", tmp_path), ("the project", vis.project.path)):
+        monkeypatch.chdir(cwd)
+        answer = vis.json(route)
+        # A boolean: a PROV document names the user and the hostname.
+        exported = "(" in answer["prov"]
+        assert exported, "no PROV from " + where
+
+
+@pytest.mark.parametrize("name", list(COMMAND_ROUTES))
+def test_command_route_runs_now_in_the_served_project(
+    vis, commands, monkeypatch, tmp_path, name
+):
+    """``now`` runs in the directory of the served store, not in the
+    server's working directory: push and pull take no ``--dir``, and a
+    restore writes into the directory it runs in (#245)"""
+    monkeypatch.setattr(app, "dir", str(vis.project.path))
     monkeypatch.chdir(tmp_path)
-    elsewhere = vis.json(route, status=400)
-    # A boolean: a PROV document names the user and the hostname.
-    refused = elsewhere == {"prov": "No prov to export"}
-    assert refused, "from elsewhere"
-    monkeypatch.chdir(vis.project.path)
-    answer = vis.json(route)
-    exported = "(" in answer["prov"]
-    assert exported, "no PROV from the project directory"
-
-
-@pytest.mark.parametrize("name", list(COMMAND_ROUTES))
-def test_command_route_under_vis_dir(vis, commands, monkeypatch, name):
-    """Characterization (#356): neither cwd nor --dir"""
-    monkeypatch.setattr(app, "dir", str(vis.project.path), raising=False)
     vis.get(COMMAND_ROUTES[name](vis))
-    assert not runs_on(commands.only_call, vis.project.path), (
-        "now runs on the served project"
-    )
+    cwd = commands.only_call.kwargs.get("cwd")
+    assert cwd is not None and same_path(cwd, vis.project.path), "the cwd of now"
+
+
+@pytest.mark.parametrize("given", ["relative-dir", "no-dir"])
+def test_now_vis_runs_the_commands_in_the_directory_of_its_store(
+    monkeypatch, tmp_path, given
+):
+    """``now vis`` keeps the absolute directory of the store it serves,
+    from ``--dir`` or from where it starts, for the commands to run in"""
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.chdir(tmp_path if given == "relative-dir" else project)
+    monkeypatch.setattr(app, "dir", None)
+    monkeypatch.setitem(app.config, "NOW_VIS_HOST", "localhost")
+    monkeypatch.setattr(app, "run", lambda **kwargs: None)
+    cmd_vis.run(path="project" if given == "relative-dir" else None)
+    assert os.path.isabs(app.dir), "an absolute directory"
+    assert same_path(app.dir, project), "the directory of the store"
 
 
 @pytest.mark.parametrize("name", list(COMMAND_ROUTES))
-@known_defects(VIS_COMMANDS_CWD)
-def test_command_route_under_vis_dir_desired(vis, commands, monkeypatch, name):
+def test_command_route_runs_now_on_the_served_store(vis, commands, monkeypatch, name):
     """Every command runs on the store ``now vis`` serves (cwd or --dir)"""
-    monkeypatch.setattr(app, "dir", str(vis.project.path), raising=False)
+    monkeypatch.setattr(app, "dir", str(vis.project.path))
     route = COMMAND_ROUTES[name](vis)
     vis.get(route)
     call = commands.only_call

@@ -748,7 +748,7 @@ async function main() {
   const baseUrl = `http://127.0.0.1:${port}`;
   if (await answers(baseUrl + "/")) fail(`port ${port} already answers; pick another`);
   const log = fs.openSync(path.join(out, "server.log"), "w");
-  // From inside the project: the /commands/* routes run `now` without --dir.
+  // From inside the project, as the e2e harness starts it.
   const server = spawn(now, ["vis", "-p", String(port), "--dir", project], {
     cwd: project, env: harnessEnv(root, now), stdio: ["ignore", log, log], detached: process.platform !== "win32",
   });

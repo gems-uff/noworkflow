@@ -22,7 +22,9 @@ def run(path=None, browser=False, port=5000, debug=False, host="localhost"):
         threading.Timer(1.25, lambda: webbrowser.open(url)).start()
     from ..vis.views import app
 
-    app.dir = path or os.getcwd()
+    # Where the /commands/* routes run `now`: the store this server serves
+    # (#356), whatever directory the server works in later
+    app.dir = os.path.abspath(path or os.getcwd())
     # The request guard accepts this name as the server's, besides the
     # loopback (#220)
     app.config["NOW_VIS_HOST"] = host

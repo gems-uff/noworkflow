@@ -275,10 +275,9 @@ class NowProject:
 
         ``args`` follow ``vis``: ``"--force", "true"`` creates the store of
         an empty project, as a collaboration server starts. It runs from
-        inside the project (its ``/commands/*`` routes run ``now`` without
-        ``--dir``, #356), with the project's environment, and what it prints
-        goes to ``vis-<port>.log`` next to the project. Binding a port is
-        refused inside the Claude Code sandbox.
+        inside the project, with the project's environment, and what it
+        prints goes to ``vis-<port>.log`` next to the project. Binding a
+        port is refused inside the Claude Code sandbox.
         """
         port = free_port()
         server = VisServer(

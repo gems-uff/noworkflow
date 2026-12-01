@@ -81,6 +81,10 @@ app.config["MAX_CONTENT_LENGTH"] = 1600 * 1024 * 1024
 # The address `now vis --host` binds to (cmd_vis.run sets it): besides the
 # loopback, the one name a request may give the server (#220).
 app.config["NOW_VIS_HOST"] = "localhost"
+# The directory of the store `now vis` serves (cmd_vis.run sets it), where
+# the /commands/* routes run `now` (#356); None runs it in the working
+# directory.
+app.dir = None
 
 
 # The request guard (#220). `now vis` has no authentication, and every web
@@ -282,12 +286,16 @@ def run_now(args):
     (``served_trial``, ``plain_argument``, ``is_server_url``). A request
     that does not show that the vis page sent it is refused with 403,
     whatever route it took.
+
+    It runs in the directory of the store ``now vis`` serves (``app.dir``,
+    #356), as if typed there: push and pull take no ``--dir``, and restore
+    writes into its working directory.
     """
     require_the_vis_page()
     argv = [sys.executable, "-P", "-m", "noworkflow", *args]
     # No shell, the server's interpreter, and one argument per value, each
     # checked by its route: no part of the URL becomes an option of `now`.
-    return subprocess.run(argv, capture_output=True)  # nosec B603
+    return subprocess.run(argv, capture_output=True, cwd=app.dir)  # nosec B603
 
 
 # The id of a trial, as noWorkflow creates it (uuid4).
