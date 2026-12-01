@@ -20,36 +20,47 @@ Trial ids, evaluation ids and file names come from the store.
 
 What a route refuses (#220), with a 4xx and without starting ``now``: a
 collab command other than push and pull (the collab route also catches
-every ``/commands/`` URL no other route matches, two that the frontend
-builds among them: a restore to an absolute target and a dataflow with an
-emptied number field), a trial reference that names no trial of the store
-(it reaches ``now`` as the id it resolves to), a segment ``now`` would
-read as an option, a server URL that is not http(s), a number of the
-dataflow form that is not an integer, and a request that does not come
-from the vis page. ``test_request_guard.py`` covers the guard that every
-route runs first (the Host, the Origin and the Referer).
+every ``/commands/`` URL no other route matches: a dataflow with an emptied
+number field, which the frontend builds, and the restore of a file in path
+segments, which it built before #365), a trial reference that names no
+trial of the store (it reaches ``now`` as the id it resolves to), a value
+``now`` would read as an option, a restore of a file that names no file, a
+server URL that is not http(s), a number of the dataflow form that is not
+an integer, and a request that does not come from the vis page.
+``test_request_guard.py`` covers the guard that every route runs first
+(the Host, the Origin and the Referer).
 
 ``now`` runs in the directory of the store ``now vis`` serves (``app.dir``,
 #356), wherever the server was started; one test checks it with the real
 ``now``.
 
+The restore of a file takes the file's name, its identifier and the
+target in the query string (#365): a name the store holds may contain any
+character, and path segments split it at a ``/`` (Werkzeug decodes ``%2F``
+before matching) and a browser turns a ``\\`` of a path into ``/``. With
+the real ``now``, files whose stored names hold a separator come back
+under those names: a file in a subdirectory, a name with a backslash, an
+absolute path, and a name whose ``%2F`` the old URL decoded into ``../``,
+which now names one file of the project.
+
 Characterized only: an unknown graph mode becomes ``prospective`` (which
-``now export dataflow -m`` rejects; the form's select never sends one); a
-restore of a file whose name has a ``/`` splits it across the route's
-segments (#365: the fix needs another URL, so no twin).
+``now export dataflow -m`` rejects; the form's select never sends one).
 
 The two restore routes answer from the exit status of ``now restore``: 200
 when it is 0, 400 otherwise, with what it wrote on both streams as the
 text, whatever that text says (#357 was the route reading the text for
-``"not"``). Nothing here depends on the Python version or the system
-(measured on macOS with Python 3.11 to 3.15; Linux and Windows not run).
+``"not"``). Nothing here depends on the Python version. The names with a
+separator are written and read back with the name the script gave, so on
+Windows the backslash case is a file in a subdirectory, and elsewhere a
+file whose name holds a backslash.
 """
 
 import dataclasses
 import os
 import sys
 import types
-from urllib.parse import quote
+from pathlib import Path
+from urllib.parse import quote, urlencode
 
 import pytest
 
@@ -249,8 +260,17 @@ def restore_trial_url(trial_id, skip=()):
     return "/commands/restore/trial/{}/{}".format(trial_id, "/".join(checks))
 
 
-def restore_file_url(trial_id, name, file_id="false", target="false"):
-    """The URL of the "Restore file" form: empty fields are ``false``"""
+def restore_file_url(trial_id, name, file_id=None, target=None):
+    """The URL of the "Restore file" form (#365): the fields in the query
+    string, as ``URLSearchParams`` encodes them, an empty one left out"""
+    fields = {"file": name, "id": file_id, "target": target}
+    query = urlencode({key: value for key, value in fields.items() if value})
+    return "/commands/restore/file/{}?{}".format(trial_id, query)
+
+
+def restore_file_url_in_segments(trial_id, name, file_id="false", target="false"):
+    """The URL the "Restore file" form built before #365: each field a path
+    segment, an empty one ``false``"""
     return "/commands/restore/file/{}/{}/{}/{}".format(trial_id, name, file_id, target)
 
 
@@ -286,10 +306,10 @@ SUBCOMMANDS = {
 # pull. Before #220 each ran as a subcommand of `now`: "run" and "debug"
 # take the segment after --url as the script to trace, and "demo" takes
 # --dir and starts by erasing that directory. "dot-dot" is a raw path that
-# browsers normalize away and other clients need not. The last two are URLs
-# the frontend builds: a restore of a file to an absolute target (the path
-# converter refuses a segment that starts with "/") and a dataflow whose
-# "Visualization depth" was emptied (the number input leaves "").
+# browsers normalize away and other clients need not. The restore of a file
+# in path segments is the URL the frontend built before #365, which no
+# route takes any more; the dataflow whose "Visualization depth" was
+# emptied is one it builds (the number input leaves "").
 UNKNOWN_COMMANDS = {
     "gc": lambda vis: collab_url("gc"),
     "restore": lambda vis: collab_url("restore"),
@@ -298,10 +318,8 @@ UNKNOWN_COMMANDS = {
     "debug": lambda vis: collab_url("debug"),
     "demo": lambda vis: collab_url("demo"),
     "dot-dot": lambda vis: collab_url(".."),
-    "restore-file-to-an-absolute-target": lambda vis: restore_file_url(
-        first_trial(vis),
-        read_file(vis, first_trial(vis)),
-        target="/restored/data1.dat",
+    "restore-file-in-path-segments": lambda vis: restore_file_url_in_segments(
+        first_trial(vis), read_file(vis, first_trial(vis))
     ),
     "dataflow-with-an-emptied-number": lambda vis: dataflow_url(
         first_trial(vis), depth=""
@@ -779,41 +797,49 @@ def test_restore_trial_route_answers_400_when_now_fails(vis, commands):
     assert answer == {"terminal_text": PRINTED + NO_STORE}, "the answer of the route"
 
 
-# now restore -f: /commands/restore/file/<trial_id>/<file_to_restore>/...
+# now restore -f: /commands/restore/file/<trial_id>?file=...&id=...&target=...
 
 
 @pytest.mark.parametrize(
-    "target", ["false", "restored/data1.dat"], ids=["no-target", "target"]
+    "target",
+    [None, "", "restored/data1.dat", "/restored/data1.dat"],
+    ids=["no-target", "empty-target", "target", "absolute-target"],
 )
-@pytest.mark.parametrize("file_id", ["false", "2"], ids=["no-id", "id"])
+@pytest.mark.parametrize("file_id", [None, "", "2"], ids=["no-id", "empty-id", "id"])
 def test_restore_file_route_runs_restore_of_the_file(vis, commands, file_id, target):
-    """``now restore <trial> -f <file>``, -i and -t for the filled fields"""
+    """``now restore <trial> -f <file>``, -i and -t for the filled fields,
+    each one argument; an absent or empty field adds nothing (an absolute
+    target fell to the collab route while the fields were path segments)"""
     trial_id = first_trial(vis)
     name = read_file(vis, trial_id)
-    printed = restored(name if target == "false" else target)
+    printed = restored(target or name)
     commands.completed.stdout = printed.encode("utf-8")
-    answer = vis.json(restore_file_url(trial_id, name, file_id, target))
+    fields = {"file": name, "id": file_id, "target": target}
+    query = urlencode(
+        {key: value for key, value in fields.items() if value is not None}
+    )
+    answer = vis.json("/commands/restore/file/{}?{}".format(trial_id, query))
     command = tail(commands.only_call.args, "restore")
     assert command[:2] == ["restore", trial_id], "the trial"
     assert value_of(command, "-f") == name, "the file after -f"
     after = command[command.index("-f") :]
-    if file_id == "false":
-        assert "-i" not in command, "-i without an id"
-    else:
+    if file_id:
         assert value_of(after, "-i") == file_id, "-i after -f"
-    if target == "false":
-        assert "-t" not in command, "-t without a target"
     else:
+        assert "-i" not in command, "-i without an id"
+    if target:
         assert value_of(after, "-t") == target, "-t after -f"
+    else:
+        assert "-t" not in command, "-t without a target"
     assert answer == {"terminal_text": printed}, "the answer of the route"
 
 
 @pytest.mark.parametrize(
-    "target", ["false", "restored/data1.dat"], ids=["no-target", "target"]
+    "target", [None, "restored/data1.dat"], ids=["no-target", "target"]
 )
 def test_restore_file_route_answers_400_when_now_fails(vis, commands, target):
     """A ``now restore -f`` that exits with 1 answers 400, with what it
-    wrote on stderr as the text, whatever the target segment"""
+    wrote on stderr as the text, with or without a target"""
     trial_id = first_trial(vis)
     commands.completed.stderr = b"Traceback (most recent call last):\n"
     commands.completed.returncode = 1
@@ -870,21 +896,6 @@ def test_restore_file_into_a_path_containing_not(vis, commands, target):
     assert answer == {"terminal_text": restored(target)}, "the answer of the route"
 
 
-def test_restore_file_route_with_a_file_in_a_subdirectory(vis, commands):
-    """Characterization (#365): split by ``/``
-
-    The frontend puts the name unencoded (``%2F`` would not help: Werkzeug
-    decodes it before routing), so ``out/result.txt`` becomes the file
-    ``out``, the id ``result.txt`` and the target ``false/false``.
-    """
-    trial_id = first_trial(vis)
-    vis.json(restore_file_url(trial_id, "out/result.txt"))
-    command = tail(commands.only_call.args, "restore")
-    assert value_of(command, "-f") == "out", "the file"
-    assert value_of(command, "-i") == "result.txt", "the id"
-    assert value_of(command, "-t") == "false/false", "the target"
-
-
 @pytest.mark.parametrize(
     "value",
     ["-h", "--target=elsewhere", "data1.dat\x00"],
@@ -898,8 +909,8 @@ def test_restore_file_route_refuses_a_value_now_cannot_take_as_one_argument(
     as an option, or that holds a NUL, is refused with 400, and nothing
     runs"""
     trial_id = first_trial(vis)
-    fields = {"name": read_file(vis, trial_id), "file_id": "false", "target": "false"}
-    fields[field] = quote(value, safe="")
+    fields = {"name": read_file(vis, trial_id), "file_id": None, "target": None}
+    fields[field] = value
     route = restore_file_url(trial_id, **fields)
     response = vis.get(route)
     assert refused(response, commands), "GET {}: {}".format(
@@ -908,6 +919,107 @@ def test_restore_file_route_refuses_a_value_now_cannot_take_as_one_argument(
     assert response.get_json() == {"terminal_text": "Invalid argument"}, (
         "the answer of the route"
     )
+
+
+@pytest.mark.parametrize(
+    "query", ["", "?file=", "?id=2&target=x"], ids=["no-query", "empty", "no-file"]
+)
+def test_restore_file_route_refuses_a_request_that_names_no_file(vis, commands, query):
+    """Without a file's name there is nothing to restore: 400, and nothing
+    runs (``now restore`` without ``-f`` would restore the whole trial)"""
+    route = "/commands/restore/file/{}{}".format(first_trial(vis), query)
+    response = vis.get(route)
+    assert refused(response, commands), "GET {}: {}".format(
+        route, outcome(response, commands)
+    )
+    assert response.get_json() == {"terminal_text": "No file to restore"}, (
+        "the answer of the route"
+    )
+
+
+# Restoring from the vis with the real `now` (#365): names a script gives
+# `open`, as the store records them and /files/<trial> lists them. A
+# backslash is a separator on Windows and a character elsewhere; a browser
+# turned one in a path segment into "/". The absolute path, of a file
+# outside the project, is filled in by the test.
+SEPARATED_NAMES = {
+    "subdirectory": "in/data.txt",
+    "backslash": "in\\data.txt",
+    "absolute": None,
+}
+# A stored name whose "%2F" Werkzeug decoded in a path segment, so the old
+# URL ran `now restore <trial> -f a -i 1 -t ../../x/false/false`, which
+# wrote the stored content two directories above the project.
+ENCODED_DOTS = "a%2F1%2F..%2F..%2Fx"
+ORIGINAL = "original\n"
+CHANGED = "changed\n"
+
+
+def reader_project(root, name):
+    """A store of one trial whose script read ``name``, which held
+    ORIGINAL: the project and the path of the file"""
+    project = NowProject(root)
+    path = Path(name) if os.path.isabs(name) else project.path / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(ORIGINAL, encoding="utf-8")
+    project.write(
+        "reader.py", "with open({!r}) as handle:\n    handle.read()\n".format(name)
+    )
+    project.run("run", "reader.py")
+    return project, path
+
+
+def restore_from_the_vis(vis_for, monkeypatch, project, name):
+    """Request the restore of ``name`` as the vis page does, on the store
+    of ``project``, with the real ``now``"""
+    vis = dataclasses.replace(vis_for(project), headers=FROM_THE_PAGE)
+    monkeypatch.setattr(app, "dir", str(project.path))
+    (trial_id,) = vis.trial_ids
+    listed = vis.json("/files/" + trial_id)["files"]
+    assert name in listed, "/files does not list the name the script gave"
+    return vis.get(restore_file_url(trial_id, name))
+
+
+@pytest.mark.parametrize("case", list(SEPARATED_NAMES))
+def test_restore_file_route_restores_a_file_whose_name_has_a_separator(
+    vis_for, monkeypatch, tmp_path, case
+):
+    """A file the script opened by a name with a ``/`` or a ``\\``, or by
+    an absolute path, is restored under that name from the vis: 200, the
+    line of ``now restore`` and the content of the trial back"""
+    name = SEPARATED_NAMES[case]
+    if name is None:
+        name = str(tmp_path / "outside" / "input.txt")
+    project, path = reader_project(tmp_path / "root", name)
+    path.write_text(CHANGED, encoding="utf-8")
+    response = restore_from_the_vis(vis_for, monkeypatch, project, name)
+    assert response.status_code == 200, "status"
+    # The first line: the text is both streams of the real `now`, with the
+    # system's line ends, and a leg that warns on the default encoding
+    # adds its warnings after it.
+    lines = response.get_json()["terminal_text"].splitlines()
+    assert lines[:1] == [restored(name).rstrip("\n")], "the answer"
+    assert path.read_text(encoding="utf-8") == ORIGINAL, "the restored content"
+
+
+def test_restore_file_route_restores_a_stored_name_in_place(
+    vis_for, monkeypatch, tmp_path
+):
+    """A stored name with ``%2F`` and ``..`` in it is one file of the
+    project: the restore rewrites it under its literal name and creates
+    nothing outside the store (which keeps the content it replaced)"""
+    project, path = reader_project(tmp_path / "a" / "b", ENCODED_DOTS)
+    path.write_text(CHANGED, encoding="utf-8")
+
+    def files():
+        return {p for p in tmp_path.rglob("*") if project.store not in p.parents}
+
+    before = files()
+    response = restore_from_the_vis(vis_for, monkeypatch, project, ENCODED_DOTS)
+    created = sorted(str(p.relative_to(tmp_path)) for p in files() - before)
+    assert created == [], "files the restore created"
+    assert response.status_code == 200, "status"
+    assert path.read_text(encoding="utf-8") == ORIGINAL, "the restored content"
 
 
 # The `now` of a command: noWorkflow, never a module of the served project

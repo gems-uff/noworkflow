@@ -52888,11 +52888,22 @@ var HistoryWidget = /*#__PURE__*/function (_Widget) {
               submitButton = form.append('button').classed('btn btn-primary mb-2', true).attr('type', 'submit').text('restore trial');
             }
             (_submitButton = submitButton) === null || _submitButton === void 0 || _submitButton.on('click', function () {
-              //let fileToRestore : string | boolean = getTextInputFormByID("restoreFile", true);
               var fileToRestore = document.getElementById('restoreFile').selectedOptions[0].value;
-              var fileIdentifier = getTextInputFormByID('restoreFileID', true);
-              var targetPath = getTextInputFormByID('restoreFileTarget', false);
-              var restoreUrl = '/commands/restore/file/' + trialId + '/' + fileToRestore + '/' + fileIdentifier + '/' + targetPath;
+              var fileIdentifier = getTextInputFormByID('restoreFileID');
+              var targetPath = getTextInputFormByID('restoreFileTarget');
+
+              // The fields go in the query string: a stored name may hold
+              // any character, and in the path a "/" would split it.
+              var query = new URLSearchParams({
+                file: fileToRestore
+              });
+              if (fileIdentifier) {
+                query.set('id', fileIdentifier);
+              }
+              if (targetPath) {
+                query.set('target', targetPath);
+              }
+              var restoreUrl = '/commands/restore/file/' + trialId + '?' + query.toString();
               if (fileToRestore) {
                 getRestoreOrCollabCommand(restoreUrl, form, modalBody);
               } else {
@@ -53840,11 +53851,8 @@ function createFormNumberInput(form, id, text, minValue, defaultValue, helpId, h
     numberDiv.append('small').classed('form-text text-muted', true).attr('id', helpId).text(helpText);
   }
 }
-function getTextInputFormByID(id, replace) {
+function getTextInputFormByID(id) {
   var formTextInput = document.getElementById(id).value;
-  if (replace) {
-    formTextInput.replace('/', '%2F').replace('\\', '%5C');
-  }
   if (!formTextInput) {
     formTextInput = false;
   }

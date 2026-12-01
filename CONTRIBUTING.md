@@ -406,11 +406,12 @@ claim the tool cannot satisfy yet is a `_desired` twin marked
 over a real port and drives the bundle it serves in headless Chrome, with
 Playwright: the history graph, a trial and its tabs, the diff of two
 trials, the dataflow, the prospective graph, the Prolog export, the
-database graph and the SQL editor, each through the mouse and the
-keyboard; and, on a store with an experiment, the experiment list of the
-project page. Its tests are marked `browser` and need the `browser` dependency
-group and Google Chrome, which Playwright drives in place: it never
-downloads browsers of its own. Without either they skip; the matrix legs
+database graph, the SQL editor and the restore of a file, each through
+the mouse and the keyboard; and, on a store with an experiment, the
+experiment list of the project page. Its tests are marked `browser` and
+need the `browser` dependency group and Google Chrome, which Playwright
+drives in place: it never downloads browsers of its own. Without either
+they skip; the matrix legs
 of CI deselect them, and the `vis-browser` job of `ci.yml` runs them with
 `NOW_BROWSER=require`, which fails a test instead of skipping it:
 

@@ -1059,23 +1059,27 @@ def execute_command_restore_trial(
     return restore_answer(run_now(restore_command))
 
 
-@app.route(
-    "/commands/restore/file/<trial_id>/<file_to_restore>/<file_id>/<path:output_path>"
-)
-def execute_command_restore_file(trial_id, file_to_restore, file_id, output_path):
-    """Execute the command 'now restore' for a file"""
-    restore_command = [
-        "restore",
-        served_trial(trial_id, "terminal_text"),
-        "-f",
-        plain_argument(file_to_restore, "terminal_text"),
-    ]
-    if file_id != "false":
-        restore_command.append("-i")
-        restore_command.append(plain_argument(file_id, "terminal_text"))
-    if output_path != "false":
-        restore_command.append("-t")
-        restore_command.append(plain_argument(output_path, "terminal_text"))
+@app.route("/commands/restore/file/<trial_id>")
+def execute_command_restore_file(trial_id):
+    """Execute the command 'now restore' for a file
+
+    The file's name, its identifier and the target come in the query
+    string (``file``, ``id`` and ``target``), never in the path (#365): a
+    name the store holds may contain any character, and in a path segment
+    a ``/`` splits it (Werkzeug decodes ``%2F`` before matching) and a
+    browser turns a ``\\`` into ``/``. Each value reaches ``now`` as one
+    argument; an identifier or a target that is absent or empty is left
+    out.
+    """
+    restore_command = ["restore", served_trial(trial_id, "terminal_text")]
+    name = request.args.get("file", "")
+    if not name:
+        refuse("terminal_text", "No file to restore", 400)
+    restore_command += ["-f", plain_argument(name, "terminal_text")]
+    for option, field in (("-i", "id"), ("-t", "target")):
+        value = request.args.get(field, "")
+        if value:
+            restore_command += [option, plain_argument(value, "terminal_text")]
 
     return restore_answer(run_now(restore_command))
 
