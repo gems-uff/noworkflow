@@ -36,14 +36,20 @@ export class ProjectWidget extends Widget {
     this.title.caption = `Experiment`;
   }
   addExpRow(exp: IExperiment) {
-    const link = window.location.href + 'experiments/' + exp.id;
+    // From the origin alone: the path, query, fragment and userinfo of the
+    // page's address are whatever the link that opened the vis chose.
+    const link =
+      window.location.origin + '/experiments/' + encodeURIComponent(exp.id);
     const item = this.expTBody.append('tr');
     item.append('th').attr('scope', 'row').text(exp.id);
     item.append('td').text(exp.name);
     item.append('td').text(exp.description);
     item.append('td').append('a').attr('href', link).text(link);
 
-    const cloneCommandText = 'now pull --url ' + link;
+    // Quoted for a POSIX shell, so that the URL reaches `now` as one
+    // argument whatever it holds.
+    const cloneCommandText =
+      "now pull --url '" + link.replace(/'/g, "'\\''") + "'";
     item
       .append('td')
       .text(cloneCommandText + ' ')

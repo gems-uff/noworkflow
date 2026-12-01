@@ -286,11 +286,14 @@ neither executes:
   port and the committed bundle in headless Chrome, through the history,
   a trial, the diff, the dataflow and the Prolog export (the only places
   where a `/commands/*` route runs a real `now`), the prospective graph,
-  the database graph, the SQL editor, and a stored page opened from a
-  file link (`test_stored_content.py`). What those tests do not open (the
+  the database graph, the SQL editor, a stored page opened from a file
+  link (`test_stored_content.py`), and the experiment list of the project
+  page (its links and pull commands, under hostile page addresses). What
+  those tests do not open (the
   modals of restore, push, pull and the remotes, the "generate prov" tab,
   the function activation diff, the exclusion of prior provenance, the
-  downloads, the tooltips, the project page) runs nowhere. A PDF out of
+  downloads, the tooltips, the rest of the project page: creating an
+  experiment, the groups) runs nowhere. A PDF out of
   `flow.pdf` is checked only where Graphviz's `dot` is on the PATH, which
   the Linux and macOS legs install and the Windows legs do not, and
   `prospective.dot` is drawn for a handful of scripts. The `frontend` job proves that the committed bundle matches the

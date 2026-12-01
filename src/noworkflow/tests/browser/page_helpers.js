@@ -136,4 +136,7 @@
   vis.dataflowBoxes = () => [...(vis.dataflow()?.querySelectorAll("g.node") ?? [])].filter((g) => g.children[1]?.tagName === "polygon");
   vis.prospective = () => document.querySelector(".prospective-content svg");
   vis.table = (name) => [...document.querySelectorAll("svg g.node")].find((g) => g.querySelector("text")?.textContent === name && vis.visible(g));
+  // The project page that / opens when the store has experiments: the row of
+  // one of them, by id.
+  vis.experimentRow = (id) => [...document.querySelectorAll("tbody tr")].find((r) => r.querySelector("th")?.textContent === id);
 })();

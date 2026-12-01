@@ -56056,13 +56056,18 @@ var ProjectWidget = /*#__PURE__*/function (_Widget) {
   return _createClass(ProjectWidget, [{
     key: "addExpRow",
     value: function addExpRow(exp) {
-      var link = window.location.href + 'experiments/' + exp.id;
+      // From the origin alone: the path, query, fragment and userinfo of the
+      // page's address are whatever the link that opened the vis chose.
+      var link = window.location.origin + '/experiments/' + encodeURIComponent(exp.id);
       var item = this.expTBody.append('tr');
       item.append('th').attr('scope', 'row').text(exp.id);
       item.append('td').text(exp.name);
       item.append('td').text(exp.description);
       item.append('td').append('a').attr('href', link).text(link);
-      var cloneCommandText = 'now pull --url ' + link;
+
+      // Quoted for a POSIX shell, so that the URL reaches `now` as one
+      // argument whatever it holds.
+      var cloneCommandText = "now pull --url '" + link.replace(/'/g, "'\\''") + "'";
       item.append('td').text(cloneCommandText + ' ').append('i').classed('fa fa-clone', true).attr('aria-hidden', 'true').attr('id', exp.id + 'CopyIcon').on('click', function () {
         navigator.clipboard.writeText(cloneCommandText).then(function () {
           var divCopied = (0,d3_selection__WEBPACK_IMPORTED_MODULE_2__["default"])(document.getElementById(exp.id + 'CopyIcon')).append('small').classed('alert alert-secondary p-0', true).text('Copied!');

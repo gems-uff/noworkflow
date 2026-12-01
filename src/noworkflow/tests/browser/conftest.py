@@ -27,13 +27,20 @@ so inside the Claude Code sandbox they fail at the server; run them outside.
   ``page_helpers.js`` installed (``window.__vis``) and what the page
   reported (console errors, uncaught exceptions, dialogs, responses of 400
   and above) collected in ``vis.problems``.
+- ``experiment_server`` and ``project_page``: the other page ``/`` opens,
+  the project page, on a ``now vis --force true`` of an empty project with
+  one experiment, each test with its own; ``project_page(address,
+  experiment)`` opens it at an address of that server on a new page.
 
 The store is built once per session and shared. Every graph route of the
 vis writes a cache into it, so it is not the read-only
 ``two_trial_project`` of the other tests.
 """
 
+import json
 import os
+import types
+import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -50,6 +57,13 @@ VIEWPORT = {"width": 1400, "height": 900}
 KNOWN_PROBLEMS = (
     "http 404 /experiments//extendedAnnotation",
     "http 404 /favicon.ico",
+)
+
+# The project page copies its pull command with navigator.clipboard, which
+# a headless browser may not grant: the page keeps what it wrote instead.
+CLIPBOARD = (
+    "navigator.clipboard.writeText = (text) => {"
+    " window.__copied = text; return Promise.resolve(); };"
 )
 
 
@@ -190,46 +204,86 @@ def chrome():
             browser.close()
 
 
-@pytest.fixture
-def vis(vis_url):
-    """A page of the vis with the history graph drawn"""
-    try:
-        from playwright.sync_api import sync_playwright
-    except ImportError:
-        skip_or_fail("Playwright is not installed: uv sync --group browser")
+def new_vis(browser):
+    """A new page of ``browser``, with ``page_helpers.js`` installed and
+    what the page reports collected in ``Vis.problems``"""
     problems = []
-    with sync_playwright() as playwright:
-        browser = launch(playwright)
-        try:
-            page = browser.new_page(viewport=VIEWPORT, locale="en-US")
-            page.add_init_script(path=str(HELPERS))
+    page = browser.new_page(viewport=VIEWPORT, locale="en-US")
+    page.add_init_script(path=str(HELPERS))
 
-            def console(message):
-                # A failed request is reported once, as its response.
-                if message.type == "error" and not message.text.startswith(
-                    "Failed to load resource"
-                ):
-                    problems.append("console error " + message.text[:300])
+    def console(message):
+        # A failed request is reported once, as its response.
+        if message.type == "error" and not message.text.startswith(
+            "Failed to load resource"
+        ):
+            problems.append("console error " + message.text[:300])
 
-            def response(answer):
-                if answer.status >= 400:
-                    path = urlsplit(answer.url).path
-                    problems.append("http {} {}".format(answer.status, path))
+    def response(answer):
+        if answer.status >= 400:
+            path = urlsplit(answer.url).path
+            problems.append("http {} {}".format(answer.status, path))
 
-            def dialog(opened):
-                problems.append("dialog " + opened.message)
-                opened.accept()
+    def dialog(opened):
+        problems.append("dialog " + opened.message)
+        opened.accept()
 
-            page.on("console", console)
-            page.on(
-                "pageerror", lambda error: problems.append("exception " + str(error))
-            )
-            page.on("response", response)
-            page.on("dialog", dialog)
-            page.goto(vis_url + "/")
-            vis = Vis(page, problems)
-            vis.wait("__vis.historyNodes().length >= 2", "the history graph")
-            vis.settle()
-            yield vis
-        finally:
-            browser.close()
+    page.on("console", console)
+    page.on("pageerror", lambda error: problems.append("exception " + str(error)))
+    page.on("response", response)
+    page.on("dialog", dialog)
+    return Vis(page, problems)
+
+
+@pytest.fixture
+def vis(vis_url, chrome):
+    """A page of the vis with the history graph drawn"""
+    vis = new_vis(chrome)
+    vis.page.goto(vis_url + "/")
+    vis.wait("__vis.historyNodes().length >= 2", "the history graph")
+    vis.settle()
+    return vis
+
+
+@pytest.fixture
+def experiment_server(tmp_path):
+    """A ``now vis --force true`` of an empty project with one experiment
+
+    The store has an experiment, so the vis opens the project page (the
+    "Experiment Selection" tab) instead of the history. The experiment is
+    created as that page creates it, through ``POST /experiments``;
+    ``experiment`` is its id.
+    """
+    project = NowProject(tmp_path)
+    with project.serve("--force", "true") as server:
+        request = urllib.request.Request(
+            server.url + "/experiments",
+            data=json.dumps({"name": "shared", "description": "browser"}).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=30) as answer:
+            assert answer.status == 201, server.log()
+            experiment = json.loads(answer.read())["id"]
+        yield types.SimpleNamespace(
+            url=server.url, experiment=experiment, project=project, log=server.log
+        )
+
+
+@pytest.fixture
+def project_page(experiment_server, chrome):
+    """Opens the project page at an address of the server, each time on a
+    page of its own (a fragment alone would not load it again), and waits
+    for the row of ``experiment``"""
+
+    def open_at(address, experiment):
+        vis = new_vis(chrome)
+        vis.page.add_init_script(CLIPBOARD)
+        vis.page.goto(experiment_server.url + address)
+        vis.wait(
+            "__vis.experimentRow({})".format(json.dumps(experiment)),
+            "the row of the experiment at {}".format(address),
+        )
+        vis.settle()
+        return vis
+
+    return open_at
