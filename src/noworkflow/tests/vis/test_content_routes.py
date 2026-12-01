@@ -17,6 +17,12 @@ The content routes read the content store by hash:
 - ``/downloadFile/<fid>`` and its two experiment forms (the function diff
   window and ``now pull``): the bytes as ``application/octet-stream``.
 
+The script and file links are shown inline, sandboxed
+(``Content-Security-Policy: sandbox``, ``X-Content-Type-Options:
+nosniff``): a stored page has no origin there and runs no script (#220;
+``browser/test_stored_content.py`` opens one in Chrome). The download
+routes serve octet-stream, which a browser saves and never shows.
+
 Bytes are compared with the store's content directory
 (``NowProject.content``), the hashes come from its tables. ``/files/<id>``
 fills the "restore file" dialog: the names of the trial's file accesses,
@@ -259,6 +265,31 @@ def test_script_link_under_an_experiment_desired(vis):
     response = vis.get(prefixed)
     assert response.status_code == 200
     assert response.get_data() == vis.get(plain).get_data()
+
+
+def stored_link(vis, link):
+    """A link of the vis to stored content: the script of the first trial,
+    a file access, or a file access under a name that makes it a page"""
+    if link == "script":
+        return "/" + script_link(vis.project, vis.project.trials()[0])
+    content_hash, base = sorted(access_links(vis.project))[0]
+    return "/trials/files/{}/{}".format(
+        content_hash, "page.html" if link == "file-as-page" else base
+    )
+
+
+@pytest.mark.parametrize("link", ["script", "file", "file-as-page"])
+def test_stored_content_is_shown_sandboxed(vis, link):
+    """The script and file links serve the stored bytes inline, but
+    sandboxed: a page among them has no origin and runs no script, and the
+    browser keeps to the media type of the route (#220)"""
+    response = vis.get(stored_link(vis, link))
+    assert response.status_code == 200, "status"
+    assert disposition(response)[0] == "inline", "shown, not downloaded"
+    if link == "file-as-page":
+        assert response.mimetype == "text/html", "the media type of the name"
+    assert response.headers.get("Content-Security-Policy") == "sandbox"
+    assert response.headers.get("X-Content-Type-Options") == "nosniff"
 
 
 # --- The file links ----------------------------------------------------------

@@ -205,16 +205,16 @@ jobs:
         # and counted by the paper-example, vis-browser and engines jobs.
         include:
           # Floor (requires-python = ">=3.11.5"; the leg runs the newest 3.11).
-          - { os: ubuntu-latest, python: "3.11", min-tests: 3563 }
-          - { os: ubuntu-latest, python: "3.12", min-tests: 3563 }
-          - { os: ubuntu-latest, python: "3.13", min-tests: 3563 }
-          - { os: ubuntu-latest, python: "3.14", min-tests: 3563 }
+          - { os: ubuntu-latest, python: "3.11", min-tests: 3566 }
+          - { os: ubuntu-latest, python: "3.12", min-tests: 3566 }
+          - { os: ubuntu-latest, python: "3.13", min-tests: 3566 }
+          - { os: ubuntu-latest, python: "3.14", min-tests: 3566 }
           # Reference leg: Linux on the newest blocking version, the only one
           # with coverage and with goldens, which depend on the system and on
           # the Python version. Moving it means regenerating the goldens, and
           # the Python of the `checks` and `paper-example` jobs and of
           # flaky.yml moves with it.
-          - { os: ubuntu-latest, python: "3.15", min-tests: 3591, reference: true }
+          - { os: ubuntu-latest, python: "3.15", min-tests: 3594, reference: true }
     name: test (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     steps:
@@ -559,12 +559,12 @@ jobs:
           set -o pipefail
           uv run --no-sync pytest -m browser | tee pytest.log
 
-      # min-tests: every test of the module, none skipped here (the group
+      # min-tests: every test marked browser, none skipped here (the group
       # and Chrome are both present, and NOW_BROWSER=require fails a skip).
       - name: Record the test count and the seed
         if: ${{ !cancelled() }}
         run: |
-          bash .github/scripts/pytest-summary.sh pytest.log 16 \
+          bash .github/scripts/pytest-summary.sh pytest.log 17 \
             "vis in a browser (ubuntu-latest, 3.15)" \
             'uv sync --locked --group browser && NOW_BROWSER=require uv run --no-sync pytest -m browser'
 

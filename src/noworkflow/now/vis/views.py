@@ -691,11 +691,31 @@ def dataflow(tid):
     )
 
 
+# The headers of stored content that a browser shows inline (#220): a file
+# a trial read or wrote may be a page, and the vis serves it under its own
+# origin, where its script would request the routes that run `now` as the
+# vis page does. Sandboxed, the page has no origin and runs no script, and
+# nosniff keeps the browser to the media type the route gives; text and
+# images still show.
+STORED_CONTENT_HEADERS = {
+    "Content-Security-Policy": "sandbox",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+def stored_content(response):
+    """``response``, which serves stored bytes inline, sandboxed"""
+    response.headers.update(STORED_CONTENT_HEADERS)
+    return response
+
+
 @app.route("/experiments/<expCode>/trials/<tid>/<script_hash>/<name>")
 @app.route("/trials/<tid>/<script_hash>/<name>")
 def get_script(tid, script_hash, name):
     """Returns the executed script"""
-    return send_file(io.BytesIO(content.get(script_hash)), download_name=f"{name}.py")
+    return stored_content(
+        send_file(io.BytesIO(content.get(script_hash)), download_name=f"{name}.py")
+    )
 
 
 @app.route("/experiments/<expCode>/trials/files/<file_hash>/<file_ext>")
@@ -703,7 +723,9 @@ def get_script(tid, script_hash, name):
 def get_file(file_hash, file_ext):
     """Returns a file used in the trial"""
     name = file_hash + file_ext
-    return send_file(io.BytesIO(content.get(file_hash)), download_name=name)
+    return stored_content(
+        send_file(io.BytesIO(content.get(file_hash)), download_name=name)
+    )
 
 
 @app.route("/experiments/<expCode>/getFileContent/<file_hash>")

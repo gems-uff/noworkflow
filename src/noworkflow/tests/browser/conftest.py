@@ -176,6 +176,21 @@ def launch(playwright):
 
 
 @pytest.fixture
+def chrome():
+    """A headless Chrome of the test's own, for a page it opens itself"""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        skip_or_fail("Playwright is not installed: uv sync --group browser")
+    with sync_playwright() as playwright:
+        browser = launch(playwright)
+        try:
+            yield browser
+        finally:
+            browser.close()
+
+
+@pytest.fixture
 def vis(vis_url):
     """A page of the vis with the history graph drawn"""
     try:
