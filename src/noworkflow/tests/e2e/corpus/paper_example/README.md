@@ -1,7 +1,8 @@
 # The paper's running example
 
-The credit card fraud detection pipeline that the noWorkflow 2 paper uses
-as its running example, copied byte for byte from its reproducibility
+The credit card fraud detection pipeline that the noWorkflow 2 paper
+([*The conception and evolution of noWorkflow*](https://doi.org/10.1016/j.is.2026.102830),
+Information Systems) uses as its running example, copied byte for byte from its reproducibility
 package:
 
 - repository: [`dew-uff/noworkflow-analysis`](https://github.com/dew-uff/noworkflow-analysis)

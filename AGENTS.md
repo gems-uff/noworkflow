@@ -588,8 +588,10 @@ and therefore the first suspects when an upgrade breaks something:
 
 ## The paper's running example
 
-The noWorkflow 2 paper uses a credit card fraud detection pipeline as its
-running example. The example lives in three places, each with its own
+The noWorkflow 2 paper, "The conception and evolution of noWorkflow"
+(Information Systems, <https://doi.org/10.1016/j.is.2026.102830>), the
+reference `CITATION.cff` names, uses a credit card fraud detection
+pipeline as its running example. The example lives in three places, each with its own
 purpose:
 
 1. **The paper**, which states what noWorkflow records for it: the script,

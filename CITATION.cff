@@ -40,22 +40,54 @@ keywords:
   - scientific scripts
 preferred-citation:
   type: article
-  title: >-
-    noWorkflow: a tool for collecting, analyzing, and managing provenance
-    from Python scripts
+  title: The conception and evolution of noWorkflow
   authors:
     - family-names: Pimentel
       given-names: João Felipe
+    - family-names: Paiva
+      given-names: Arthur
+    - family-names: Lopez
+      given-names: João Pedro
+    - family-names: Jandre
+      given-names: Eduardo
+    - family-names: Marzo
+      given-names: Ruslan
+    - family-names: Gonçalves
+      given-names: Bruno
+    - family-names: Lobo
+      given-names: Matheus
+    - family-names: Coutinho
+      given-names: Felipe
+    - family-names: Freire
+      given-names: Juliana
     - family-names: Murta
       given-names: Leonardo
     - family-names: Braganholo
       given-names: Vanessa
-    - family-names: Freire
-      given-names: Juliana
-  journal: Proceedings of the VLDB Endowment
-  volume: 10
-  issue: 12
-  start: 1841
-  end: 1844
-  year: 2017
-  doi: 10.14778/3137765.3137789
+  journal: Information Systems
+  volume: 145
+  start: 102830
+  month: 4
+  year: 2027
+  doi: 10.1016/j.is.2026.102830
+references:
+  - type: article
+    title: >-
+      noWorkflow: a tool for collecting, analyzing, and managing provenance
+      from Python scripts
+    authors:
+      - family-names: Pimentel
+        given-names: João Felipe
+      - family-names: Murta
+        given-names: Leonardo
+      - family-names: Braganholo
+        given-names: Vanessa
+      - family-names: Freire
+        given-names: Juliana
+    journal: Proceedings of the VLDB Endowment
+    volume: 10
+    issue: 12
+    start: 1841
+    end: 1844
+    year: 2017
+    doi: 10.14778/3137765.3137789

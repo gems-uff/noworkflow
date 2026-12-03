@@ -66,11 +66,12 @@ Publications
 * PIMENTEL, J. F.; MURTA, L. G. P.; BRAGANHOLO, V.; FREIRE, J.; [noWorkflow: a Tool for Collecting, Analyzing, and Managing Provenance from Python Scripts](https://github.com/gems-uff/noworkflow/raw/main/docs/vldb2017.pdf). In: International Conference on Very Large Data Bases (VLDB), 2017, Munich, Germany.
 * PONTES, V.: [Reducing the Storage Overhead of the noWorkflow Content Database by using Git](https://github.com/gems-uff/noworkflow/raw/main/docs/tcc-vynicius.pdf). Final undergraduate Project, Sistemas de Informação, Universidade Federal Fluminense, 2018.
 * [OLIVEIRA, E.; Enabling Collaboration in Scientific Experiments. Masters Dissertation, Universidade Federal Fluminense, 2022.](https://github.com/gems-uff/noworkflow/blob/main/docs/Disserta__o___Eduardo_Jandre.pdf)
+* PIMENTEL, J. F.; PAIVA, A.; LOPEZ, J. P.; JANDRE, E.; MARZO, R.; GONÇALVES, B.; LOBO, M.; COUTINHO, F.; FREIRE, J.; MURTA, L. G. P.; BRAGANHOLO, V.; [The conception and evolution of noWorkflow](https://doi.org/10.1016/j.is.2026.102830). Information Systems, v. 145, 102830, 2027.
 
 Citing noWorkflow and long-term availability
 --------------------------------------------
 
-If you use noWorkflow in your research, please cite it. [`CITATION.cff`](https://github.com/gems-uff/noworkflow/blob/main/CITATION.cff) has the reference in a machine-readable form, and the "Cite this repository" button on the GitHub page of the repository exports it as BibTeX or APA. It names the VLDB 2017 paper above as the reference to cite.
+If you use noWorkflow in your research, please cite it. [`CITATION.cff`](https://github.com/gems-uff/noworkflow/blob/main/CITATION.cff) has the reference in a machine-readable form, and the "Cite this repository" button on the GitHub page of the repository exports it as BibTeX or APA. It names the Information Systems 2027 article above, [The conception and evolution of noWorkflow](https://doi.org/10.1016/j.is.2026.102830), as the reference to cite.
 
 Every release stays available as a tag of this repository, listed under [Releases](https://github.com/gems-uff/noworkflow/releases), and on the Python Package Index, so the version an article describes can always be installed by its number (e.g., `pip install noworkflow==2.2.0`). Newer versions are published in the same places, and the `main` branch holds the code that will become the next release.
 
