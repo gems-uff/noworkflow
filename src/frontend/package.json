@@ -7,7 +7,6 @@
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.0.0",
-    "lerna": "^10.1.1",
     "prettier": "^3.0.0",
     "stylelint": "^17.16.0",
     "stylelint-config-recommended": "^18.0.0",
@@ -16,7 +15,9 @@
     "stylelint-prettier": "^5.0.3"
   },
   "scripts": {
-    "build": "lerna run build",
+    "build": "npm run build:vis && npm run build -w @noworkflow/labextension",
+    "build:shared": "npm run build -w @noworkflow/utils && npm run build -w @noworkflow/history && npm run build -w @noworkflow/trial",
+    "build:vis": "npm run build:shared && npm run build -w @noworkflow/nowvis",
     "lint": "npm run lint --workspaces",
     "lint:check": "npm run lint:check --workspaces"
   },
@@ -31,10 +32,7 @@
   ],
   "overrides": {
     "minimatch@^10": "~11.0.10",
-    "glob@^13": "~14.0.7",
-    "nx": {
-      "undici": "~7.30.1"
-    }
+    "glob@^13": "~14.0.7"
   },
   "name": "npm"
 }

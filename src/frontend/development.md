@@ -29,11 +29,11 @@ It installs exactly what `package-lock.json` says, as CI does. NPM workspaces wi
 To rebuild the bundle that `now vis` serves, `src/noworkflow/now/vis/static/dist/bundle.js`, run
 
 ```
-$ npx lerna run build --scope=@noworkflow/nowvis --include-dependencies
+$ npm run build:vis
 $ git restore ../noworkflow/now/vis/static/dist/bundle.js.map
 ```
 
-`lerna` orchestrates the build order of `nowvis` and of the packages it depends on. This is the build the `frontend` job of CI runs; it fails when the committed `bundle.js` differs from the result, so commit `bundle.js` together with the source change. The build also rewrites `bundle.js.map`, which is not reproducible (it embeds the absolute path of the checkout, home directory included); the second command discards it, and it is not committed.
+`build:vis` (in `package.json`) builds the packages `nowvis` depends on, in dependency order (`utils`, then `history` and `trial`), and then `nowvis`; npm workspaces do not order a build by themselves, so the order is written out there. The same graph is written out twice more: in `watch.py`, the `dependencies` of each `FileModule`, which decide what it rebuilds when a package changes, and in the `release` skill, the packages whose change since the previous release calls for a release of the Jupyter extension. A new package, or a new dependency between them, goes into all three. This is the build the `frontend` job of CI runs; it fails when the committed `bundle.js` differs from the result, so commit `bundle.js` together with the source change. The build also rewrites `bundle.js.map`, which is not reproducible (it embeds the absolute path of the checkout, home directory included); the second command discards it, and it is not committed.
 
 For developing a package/nowvis, instead of this command, it is advisable to run:
 
@@ -73,7 +73,7 @@ $ uv run --no-sync npm run build
 For watching the source directory and rebuilding on file changes, you may run:
 
 ```
-$ uv run --no-sync npx lerna run watch --scope=@noworkflow/labextension
+$ uv run --no-sync npm run watch -w @noworkflow/labextension
 ```
 
 (This watch command has not been tested: it was written when the old extension was ported to the current format.)
@@ -95,14 +95,13 @@ The command rewrites `package-lock.json`. Commit the lock together with the rebu
 If the dependencies become inconsistent (it happened during the move from the old package management to the current one), it is possible to reset everything by running:
 
 ```
-$ npx lerna clean
-$ rm -rf node_modules
+$ rm -rf node_modules packages/*/node_modules
 ```
 
 Then, don't forget to install and build again:
 ```
 $ npm ci
-$ npx lerna run build --scope=@noworkflow/nowvis --include-dependencies
+$ npm run build:vis
 ```
 
 Note: VSCode typescript server has a problem with these operations, so it is also advisable to press ctrl+shift+P and type "TypeScript: Restart TS Server".

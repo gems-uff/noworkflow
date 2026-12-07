@@ -461,7 +461,7 @@ The visualization bundle and the Jupyter extension are built from
 ```bash
 cd src/frontend
 npm ci                                                             # node_modules from package-lock.json
-npx lerna run build --scope=@noworkflow/nowvis --include-dependencies
+npm run build:vis                                                  # the shared packages, in order, then the bundle
 git restore ../noworkflow/now/vis/static/dist/bundle.js.map
 ```
 

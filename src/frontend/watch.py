@@ -76,7 +76,7 @@ class FileModule(Module):
     def run(self):
         print("Building", self.name)
         process = subprocess.Popen(
-            f"npx lerna run build --scope={self.package_name}",
+            f"npm run build -w {self.package_name}",
             shell=True,
             #cwd=self.path,
         )

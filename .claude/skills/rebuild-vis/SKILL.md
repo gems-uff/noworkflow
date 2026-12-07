@@ -21,7 +21,7 @@ working, which the guard never does.
   commit as the source.
 - **A change to the npm lock or a `package.json`** (an update, by
   `dependencies`, part 3): rebuild. A package that only builds (a loader,
-  lerna itself) leaves the bundle as it was; one that ships changes it.
+  the linters) leaves the bundle as it was; one that ships changes it.
   Either outcome is the measurement, and a changed bundle goes through
   "Before and after in a browser".
 - **A Dependabot npm PR**: never merged as it stands (`dependencies`, "A
@@ -57,19 +57,18 @@ major, is an install on the machine: `AGENTS.md` says to propose it and wait.
 
 **Outside the sandbox, all of it.** Inside the Claude Code sandbox `npm ci`
 exits 0 after printing `npm warn tar TAR_ENTRY_ERROR EPERM` for the files it
-could not write (those under `.idea/` and `.vscode/` of a few packages), the
-lerna build dies after about two minutes with an opaque `lerna ERR! lerna
-undefined`, and a `node_modules` created outside cannot be removed from
-inside: `npm ci` there fails halfway and leaves it broken. Run npm and lerna
-outside, every time; a broken `node_modules` is fixed by an `npm ci` outside.
+could not write (those under `.idea/` and `.vscode/` of a few packages), and
+a `node_modules` created outside cannot be removed from inside: `npm ci`
+there fails halfway and leaves it broken. Run npm outside, every time; a
+broken `node_modules` is fixed by an `npm ci` outside.
 
 ## The build
 
 ```bash
 cd src/frontend
 npm ci --no-audit --no-fund
-npx lerna run build --scope=@noworkflow/nowvis --include-dependencies
-npx lerna run build:lib --scope=@noworkflow/labextension
+npm run build:vis
+npm run build:lib -w @noworkflow/labextension
 npm run lint:check
 git restore ../noworkflow/now/vis/static/dist/bundle.js.map
 cd ../.. && git status --short
