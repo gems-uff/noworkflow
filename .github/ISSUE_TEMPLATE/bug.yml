@@ -45,7 +45,7 @@ body:
     attributes:
       label: noWorkflow version
       description: Output of `now -v`.
-      placeholder: "2.2.1"
+      placeholder: "2.2.2"
     validations:
       required: true
   - type: input
