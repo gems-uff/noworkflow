@@ -30,7 +30,8 @@
   },
   "scripts": {
     "build": "npm run build:lib && npm run build:labextension:dev",
-    "build:prod": "npm run clean && npm run build:lib:prod && npm run build:labextension",
+    "build:deps": "npm run build:shared --prefix ../..",
+    "build:prod": "npm run clean && npm run build:deps && npm run build:lib:prod && npm run build:labextension",
     "build:labextension": "jupyter labextension build .",
     "build:labextension:dev": "jupyter labextension build --development True .",
     "build:lib": "tsc --sourceMap",
@@ -42,7 +43,7 @@
     "clean:all": "npm run clean:lib && npm run clean:labextension && npm run clean:lintcache",
     "eslint": "npm run eslint:check -- --fix",
     "eslint:check": "eslint . --cache",
-    "install:extension": "npm run build",
+    "install:extension": "npm run build:deps && npm run build",
     "lint": "npm run stylelint && npm run prettier && npm run eslint",
     "lint:check": "npm run stylelint:check && npm run prettier:check && npm run eslint:check",
     "prettier": "npm run prettier:base -- --write --list-different",

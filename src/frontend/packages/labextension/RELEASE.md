@@ -21,32 +21,22 @@ See the docs on [hatch-nodejs-version](https://github.com/agoose77/hatch-nodejs-
 hatch version <new-version>
 ```
 
-Make sure to clean up all the development files before building the package:
+Build the package from the production build of the extension. `python -m build` packs whatever `noworkflow_labextension/labextension` already holds (`skip-if-exists` in `pyproject.toml`), and the workspace's `npm run build` leaves a development build there, unminified and with source maps. So, from `src/frontend`:
 
 ```bash
-npm run clean:all
-```
-
-You could also clean up the local git repository:
-
-```bash
-git clean -dfX
-```
-
-Reinstall workspace modules using npm:
-
-```bash
-cd ..\..
-npm install
-npm run build
-cd packages\labextension
-```
-
-To create a Python source package (`.tar.gz`) and the binary package (`.whl`) in the `dist/` directory, do:
-
-```bash
+npm ci
+cd packages/labextension
+npm run build:prod
 python -m build
 ```
+
+`build:prod` builds the shared packages the extension imports, then the extension, minified and without source maps. `python -m build` creates the source package (`.tar.gz`) and the binary package (`.whl`) in `dist/`. Check that the wheel carries no source map:
+
+```bash
+unzip -l dist/*.whl | grep -c '\.map$'
+```
+
+It must print `0`.
 
 > `python setup.py sdist bdist_wheel` is deprecated and will not work for this package.
 
