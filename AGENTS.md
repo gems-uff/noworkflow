@@ -617,7 +617,10 @@ three is carried to the other two. When the test of the example turns red,
 the maintainer decides whether the change regressed or the paper and the
 package must follow it; the expectation is never edited just to make the
 test pass. When the package gets a new tag, the copy in the tests follows in
-the same commit.
+the same commit. The paper describes the version it evaluated: the tests of
+the example keep a change from contradicting it unnoticed, but the paper
+does not constrain the design of later versions, and a change that departs
+from it is judged on its own merits by the maintainer.
 
 The case study of the paper's "Beyond Python" section is a second example
 in the same three places: a Python wrapper that launches an R script and a
