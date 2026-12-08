@@ -208,7 +208,9 @@ def print_ted(diff, mode):
         root1 = diff.trial1.graph.no_match()[1]["root"]
         root2 = diff.trial2.graph.no_match()[1]["root"]
     apted = APTED(root1, root2, CONFIG)
-    ted = apted.compute_edit_distance()
+    # The plain mode of apted gives an int here; ``now diff`` has always
+    # printed a float (``18.0``).
+    ted = float(apted.compute_edit_distance())
     print(f"{mode.capitalize()} TED:", ted)
 
 

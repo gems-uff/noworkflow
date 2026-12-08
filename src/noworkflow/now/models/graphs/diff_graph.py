@@ -11,7 +11,7 @@ from collections import defaultdict
 from copy import copy
 from functools import cmp_to_key
 
-from apted import APTED, Config, meta_chained_config
+from apted import APTED, Config
 from future.utils import viewitems
 
 from .structures import Graph, prepare_cache
@@ -29,7 +29,12 @@ class NowConfig(Config):
         return 3 if node1.name != node2.name else 0
 
 
-CONFIG = meta_chained_config(NowConfig)()
+# apted's plain mode: its costs are numbers, and compute_edit_mapping
+# rebuilds the mapping from them at the end. The chained mode
+# (meta_chained_config) carried the list of edit operations in every cost,
+# twenty times the time and the memory on a tree of a thousand nodes, and
+# its mapping sometimes left a node out or put one in two pairs (#487).
+CONFIG = NowConfig()
 
 
 @cmp_to_key
