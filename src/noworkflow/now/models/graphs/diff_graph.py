@@ -15,7 +15,7 @@ from apted import APTED, Config, meta_chained_config
 from future.utils import viewitems
 
 from .structures import Graph, prepare_cache
-from .trial_graph import Node
+from .trial_graph import DEFINITION_TREE_CACHE, Node
 
 
 class NowConfig(Config):
@@ -267,7 +267,7 @@ class DiffGraph(Graph):
             self.diff.trial2.graph.namespace_match(),
         )
 
-    @cache("definition_tree")
+    @cache(DEFINITION_TREE_CACHE)
     def definition_tree(self):
         """Convert tree structure into dict tree structure based from code_components"""
         return create_diff(

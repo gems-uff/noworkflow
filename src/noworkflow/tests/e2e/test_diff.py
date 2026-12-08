@@ -46,6 +46,7 @@ import re
 
 import pytest
 
+from noworkflow.now.models.graphs.trial_graph import DEFINITION_TREE_CACHE
 from noworkflow.tests.e2e.golden import assert_golden
 from noworkflow.tests.e2e.harness import (
     CORPUS,
@@ -68,10 +69,10 @@ DIFF_CASES = [
 ]
 
 # The flags that print a tree edit distance: the label of its line and the
-# tree they cache per trial. They write the graph cache, so they run on
-# `graph_project`.
+# name under which they cache their tree per trial. They write the graph
+# cache, so they run on `graph_project`.
 TED_LABELS = {"-a": "Activations TED", "-d": "Definition TED"}
-TED_TREES = {"-a": "no_match", "-d": "definition_tree"}
+TED_TREES = {"-a": "no_match", "-d": DEFINITION_TREE_CACHE}
 # Goldens of `now diff <first> <second> <flag>` on `graph_project`: trials 1
 # and 2 differ in data only, 1 and 3 in the execution path, 1 and 4 in code.
 TED_GOLDEN_CASES = [
@@ -613,6 +614,25 @@ def test_diff_tree_edit_distance_caches_the_trees_in_the_store(project, flag):
     assert second.stdout == first.stdout
     assert project.fingerprint()[0] == store_after
     assert project.files() == files_before
+
+
+def test_diff_d_prints_the_distance_of_an_attribute_named_like_its_value(project):
+    """``-d`` builds the definition tree of a script that calls
+    ``copy.copy`` and prints the distance (#488)
+
+    pyposast ends the attribute ``copy.copy`` at its first ``copy``, so
+    the store names it ``copy``, without a dot (#491), and the label of
+    its node, taken from that name, must not depend on one. The second
+    trial appends ``print(1)``: an ``expr`` with a ``call`` of the name
+    ``print`` on the literal ``1``, four nodes inserted, at cost 1 each.
+    """
+    script = "import copy\n\ncopy.copy([1])\n"
+    project.write("script.py", script)
+    project.run("run", "script.py")
+    project.write("script.py", script + "print(1)\n")
+    project.run("run", "script.py")
+    result = project.run("diff", "1", "2", "-d")
+    assert last_line(result.stdout) == "Definition TED: 4.0", str(result)
 
 
 def test_diff_resolves_tags_sequence_keys_and_ids_to_the_same_trials(two_trial_project):

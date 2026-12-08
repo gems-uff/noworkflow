@@ -14,7 +14,8 @@ The views call ``getattr(graph, graph_mode)()``. Each mode is wrapped by
 ``prepare_cache`` (``models/graphs/structures.py``): it reads a
 ``graph_cache`` row only when ``use_cache`` holds, and whenever it computes
 it replaces the row of (type, mode) with a new one that names the pickle
-of the result in the content store. Cache 0 always computes, so unchecking
+of the result in the content store (the row of the definition tree is
+named ``DEFINITION_TREE_CACHE``, which changes with its labels: #488). Cache 0 always computes, so unchecking
 "use cache" does not keep a call from writing: these tests run on
 ``vis_own``, the session store where graph caches may accumulate, or on a
 store of their own when they change a cache by hand or need a store
@@ -57,6 +58,7 @@ import uuid
 
 import pytest
 
+from noworkflow.now.models.graphs.trial_graph import DEFINITION_TREE_CACHE
 from noworkflow.now.persistence import content
 from noworkflow.tests.e2e.harness import (
     WEATHER_ARGS,
@@ -116,8 +118,25 @@ OPS_SCRIPT = (
 MEANT_TYPE_ONLY = ("while", "if", "or", "add", "lt", "eq", "gt")
 TYPE_ONLY_TODAY = ("usub", "expr")
 
+# A script with chained attributes, read and written (#488).
+ATTRIBUTES_SCRIPT = """import os
+
+
+class Box:
+    pass
+
+
+self = Box()
+self.x = Box()
+self.x.y = os.path.join("a", "b")
+print(self.x.y)
+"""
+
 # The name a test gives the root of a trial's graph in a cache it changes.
 STALE = "stale-cache-marker"
+# The name under which noWorkflow 2.2.2 and earlier cached the definition
+# tree, whose attribute labels #488 changed.
+OLD_DEFINITION_TREE_CACHE = "definition_tree"
 
 
 # --- Helpers ----------------------------------------------------------------
@@ -184,13 +203,19 @@ def components(project, trial_id):
     }
 
 
+def cache_name(mode):
+    """The ``graph_cache.name`` of a mode's graphs: the mode, but for the
+    definition tree, whose name changes with its labels (#488)"""
+    return DEFINITION_TREE_CACHE if mode == "definition_tree" else mode
+
+
 def cache_rows(project, type_, mode):
     """The ``graph_cache`` rows of a graph, oldest first"""
     return project.query(
         "SELECT id, content_hash FROM graph_cache "
         "WHERE type = ? AND name = ? AND attributes = '' ORDER BY id",
         type_,
-        mode,
+        cache_name(mode),
     )
 
 
@@ -313,6 +338,15 @@ def _ops_store(tmp_path_factory):
     project = NowProject(tmp_path_factory.mktemp("graph_ops"))
     project.write("ops.py", OPS_SCRIPT)
     project.run("run", "ops.py")
+    return project
+
+
+@pytest.fixture(scope="module")
+def _attributes_store(tmp_path_factory):
+    """One trial of ATTRIBUTES_SCRIPT"""
+    project = NowProject(tmp_path_factory.mktemp("graph_attributes"))
+    project.write("attributes.py", ATTRIBUTES_SCRIPT)
+    project.run("run", "attributes.py")
     return project
 
 
@@ -489,7 +523,7 @@ def test_definition_tree_nodes_are_the_code_components(vis_own):
         row = rows[node["node_id"]]
         labels = {row["type"] + " <br> " + row["name"], row["type"] + TYPE_ONLY}
         if row["type"] == "attribute":
-            labels.add(row["name"].split(".")[1])
+            labels.add(row["name"].rpartition(".")[2].strip())
         if node["name"] not in labels:
             mislabeled.append(node["node_id"])
     assert not mislabeled, "unexpected labels: {}".format(mislabeled)
@@ -524,6 +558,59 @@ def test_definition_tree_shows_the_source_of_some_operators_desired(ops_labels):
         }
     )
     assert not shown, "nodes show their source text: {}".format(shown)
+
+
+def test_definition_tree_labels_an_attribute_with_its_own_name(
+    _attributes_store, vis_for
+):
+    """An attribute's node is labeled with the text after the last dot of
+    its source, the attribute's own name: ``join`` for ``os.path.join``
+    and ``y`` for ``self.x.y``, read or written (#488)"""
+    project = _attributes_store
+    vis = vis_for(project)
+    (trial_id,) = vis.trial_ids
+    rows = components(project, trial_id)
+    graph = vis.json("/" + trial_url(trial_id, "definition_tree", "0"))
+    labels = sorted(
+        (rows[node["node_id"]]["name"], node["name"])
+        for node in walk(graph["root"])
+        if rows[node["node_id"]]["type"] == "attribute"
+    )
+    assert labels == sorted(
+        [("os.path", "path"), ("os.path.join", "join")]
+        + [("self.x", "x")] * 3
+        + [("self.x.y", "y")] * 2
+    ), labels
+
+
+def test_a_definition_tree_cached_by_an_earlier_version_is_not_served(project, vis_for):
+    """noWorkflow 2.2.2 and earlier cached the definition tree under
+    another name, with the attribute labels #488 changed: cache 1 builds
+    the tree again instead of serving that one"""
+    project.write("attributes.py", ATTRIBUTES_SCRIPT)
+    project.run("run", "attributes.py")
+    vis = vis_for(project)
+    (trial_id,) = vis.trial_ids
+    fresh = vis.json("/" + trial_url(trial_id, "definition_tree", "0"))
+    (row,) = project.query(
+        "SELECT content_hash FROM graph_cache WHERE type = ?", trial_type(trial_id)
+    )
+    finished, graph, nodes = pickle.loads(project.content(row["content_hash"]))
+    graph["root"]["name"] = STALE
+    stale_hash = content.put(pickle.dumps((finished, graph, nodes)), "tree")
+    database = str(project.store / "db.sqlite")
+    with contextlib.closing(sqlite3.connect(database)) as connection:
+        connection.execute("DELETE FROM graph_cache")
+        connection.execute(
+            "INSERT INTO graph_cache (type, name, attributes, content_hash, "
+            "duration, timestamp) VALUES (?, ?, '', ?, 0, CURRENT_TIMESTAMP)",
+            (trial_type(trial_id), OLD_DEFINITION_TREE_CACHE, stale_hash),
+        )
+        connection.commit()
+    served = vis.json("/" + trial_url(trial_id, "definition_tree", "1"))
+    assert served["root"]["name"] != STALE, "served the earlier version's tree"
+    same = served == fresh
+    assert same, "cache 1 answered another graph"
 
 
 # --- The trial's cache ------------------------------------------------------

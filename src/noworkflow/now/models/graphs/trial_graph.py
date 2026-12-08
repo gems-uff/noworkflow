@@ -406,7 +406,10 @@ class DefinitionSummarization(LineNameSummarization):
         }:
             node.name = code_component.type + " <br> ‎"
         elif code_component.type == "attribute":
-            node.name = code_component.name.split(".")[1]
+            # The attribute's own name, after the last dot of its source
+            # text; pyposast ends ``copy.copy`` at its first ``copy``, so
+            # the recorded name may have no dot at all (#488).
+            node.name = code_component.name.rpartition(".")[2].strip()
 
         trial_id = code_component.trial_id
         if trial_id not in node.trial_ids:
@@ -431,6 +434,13 @@ class DefinitionSummarization(LineNameSummarization):
 cache = prepare_cache(  # pylint: disable=invalid-name
     lambda self, *args, **kwargs: "trial {}".format(self.trial.id)
 )
+
+# The name under which the definition tree is cached in ``graph_cache``. It
+# changes whenever its labels do, so that a tree cached by an earlier
+# version is built again instead of served: 2.2.2 and earlier cached it as
+# ``definition_tree``, before #488 changed the labels of attributes. The
+# mode keeps its name in the routes of ``now vis``.
+DEFINITION_TREE_CACHE = "definition_tree:2"
 
 
 class TrialGraph(Graph):
@@ -480,7 +490,7 @@ class TrialGraph(Graph):
         """Convert tree structure into dict graph and match namespaces"""
         return self.result(LineNameSummarization(self.trial.activations))
 
-    @cache("definition_tree")
+    @cache(DEFINITION_TREE_CACHE)
     def definition_tree(self):
         """Convert tree structure into dict tree structure based from code_components"""
         from ...persistence.models.code_component import CodeComponent
