@@ -38,7 +38,10 @@ dependencies = [
     # `now run` fails collecting the definitions of a script with {**d}, a
     # positional-only parameter with a default or a decorated definition.
     "pyposast>=1.8.0",
-    "apted",
+    # 1.1.0: the fast path for integer costs and Config.cost_key, which
+    # NowConfig defines; with 1.0.3 `now diff -d` and `-a` take minutes and
+    # gigabytes on trees of a few thousand nodes (#487).
+    "apted>=1.1.0",
     "future",
     # <2: the models use the 1.4 API that 2.0 removed (select([...]),
     # Connection.execute with autocommit, string statements; the SQLAlchemy

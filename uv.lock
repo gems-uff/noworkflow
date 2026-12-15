@@ -37,11 +37,11 @@ wheels = [
 
 [[package]]
 name = "apted"
-version = "1.0.3"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e0/29/3a42b2fb26272a464a9fbf455928a7e4255efa2e6f56679e9c0adaaf798a/apted-1.0.3.tar.gz", hash = "sha256:befa5181e2d4457fa88e54995a82604ee048bb2fbc781ea97d8e1856b4715ce9", size = 24547, upload-time = "2017-11-08T13:03:23.294Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/07/f0/35d7baffdddc25fce7a13cdcee0c071f6999f2f29f7f3d6eb9a27bc9de27/apted-1.1.0.tar.gz", hash = "sha256:093b44b859091c4a31200502ca48a12830a51b5709cca57fd7c177c7bf03f93b", size = 59075, upload-time = "2026-12-14T02:05:18.174Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b9/71/c2bcf92376d3ae65d57111d33f577aca68d343e1b7b1914a3767bfbac18e/apted-1.0.3-py3-none-any.whl", hash = "sha256:74193369d023649d335269e67c4df07f922959e5ac2597de1b79af4e694150e8", size = 40566, upload-time = "2017-11-08T13:03:21.831Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/6b/62dd761f27d41b5d0295fa9e3aa7cb0a4ad12f2668dd1c2019398ac776c1/apted-1.1.0-py2.py3-none-any.whl", hash = "sha256:f74b64fe9efc735b8412d878f160386f407d0ecdb6b852eef46a67a06c325786", size = 70806, upload-time = "2026-12-14T02:05:17.142Z" },
 ]
 
 [[package]]
@@ -2345,7 +2345,7 @@ paper = [
 
 [package.metadata]
 requires-dist = [
-    { name = "apted" },
+    { name = "apted", specifier = ">=1.1.0" },
     { name = "cython", marker = "extra == 'all'" },
     { name = "cython", marker = "extra == 'demo'" },
     { name = "flask", specifier = ">=2.3.3" },

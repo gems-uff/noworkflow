@@ -14,9 +14,12 @@ the pairs below are three of them, with nodes shaped like the trial
 graph's.
 """
 
-import pytest
+import random
 
-from noworkflow.now.models.graphs.diff_graph import create_mapping
+import pytest
+from apted import APTED
+
+from noworkflow.now.models.graphs.diff_graph import CONFIG, NowConfig, create_mapping
 from noworkflow.now.models.graphs.trial_graph import Node
 
 # Pairs of trees in bracket notation: ``{a{b}{c}}`` is a node ``a`` with
@@ -97,3 +100,56 @@ def test_the_diff_graph_holds_each_node_of_both_trees_once(text1, text2):
             assert id_to_node1[merged.original1] is merged, (
                 "node {} of the second tree is in two pairs".format(index)
             )
+
+
+def random_tree(rng, size, names):
+    """A random tree of ``size`` nodes in bracket notation"""
+    if size == 1:
+        return "{" + rng.choice(names) + "}"
+    children = []
+    left = size - 1
+    while left:
+        child = rng.randint(1, left)
+        children.append(random_tree(rng, child, names))
+        left -= child
+    return "{" + rng.choice(names) + "".join(children) + "}"
+
+
+class NoKeyConfig(NowConfig):
+    """NowConfig without the cost key: apted computes the costs per node"""
+
+    def cost_key(self, node):
+        return None
+
+
+def run_apted(root1, root2, config):
+    """The distance, the mapping as pairs of indexes, and whether apted's
+    fast path computed them"""
+    apted = APTED(root1, root2, config)
+    distance = apted.compute_edit_distance()
+    pairs = [
+        (
+            None if node1 is None else node1.index,
+            None if node2 is None else node2.index,
+        )
+        for node1, node2 in apted.compute_edit_mapping()
+    ]
+    return distance, pairs, apted.engine is not None
+
+
+def test_the_cost_key_changes_neither_the_distance_nor_the_mapping():
+    """``NowConfig.cost_key`` lets apted compute the costs once per name
+    and root instead of once per node (#487). On random trees shaped like
+    the trial graph's, with few names so that keys repeat and roots that
+    differ, the distance and the mapping are the ones apted gives without
+    the key, and the fast path computes both"""
+    rng = random.Random(487)
+    for _ in range(200):
+        text1 = random_tree(rng, rng.randint(1, 30), "abc")
+        text2 = random_tree(rng, rng.randint(1, 30), "abc")
+        root1, _ = parse(text1, "trial 1")
+        root2, _ = parse(text2, "trial 2")
+        with_key = run_apted(root1, root2, CONFIG)
+        without_key = run_apted(root1, root2, NoKeyConfig())
+        assert with_key == without_key, (text1, text2)
+        assert with_key[2], "apted's general code ran for {} {}".format(text1, text2)

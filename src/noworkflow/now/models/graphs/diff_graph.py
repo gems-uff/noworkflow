@@ -28,6 +28,13 @@ class NowConfig(Config):
             return 0
         return 3 if node1.name != node2.name else 0
 
+    def cost_key(self, node):
+        """What the cost of renaming a node depends on: its name, and
+        whether it is a root, which is all rename above reads. apted then
+        computes the costs once per key instead of once per node, so two
+        nodes with the same key must cost the same in every rename."""
+        return (node.name, node.parent_index == -1)
+
 
 # apted's plain mode: its costs are numbers, and compute_edit_mapping
 # rebuilds the mapping from them at the end. The chained mode
