@@ -399,7 +399,9 @@ A security fix has an issue like any other bug, and the note cites the issue.
   --stat <previous tag>..<version> -- src/frontend/packages/labextension
   src/frontend/packages/history src/frontend/packages/trial
   src/frontend/packages/utils src/frontend/package-lock.json`), the
-  maintainer opens a `Task` to publish it.
+  maintainer opens a `Task` to publish it. Its tags are
+  `labextension-<version>`, never the bare version, which is noWorkflow's
+  (`git tag -l 'labextension-*'` gives the previous one).
 
 ### 9. Close
 

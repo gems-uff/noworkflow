@@ -14,12 +14,14 @@ Python package. Before generating a package, you first need to install some tool
 pip install build twine hatch
 ```
 
-Bump the version using `hatch`. By default this will create a tag.
+Bump the version using `hatch`, which writes it to `package.json` (the package takes its version from there).
 See the docs on [hatch-nodejs-version](https://github.com/agoose77/hatch-nodejs-version#semver) for details.
 
 ```bash
 hatch version <new-version>
 ```
+
+The workspace's `package-lock.json` (in `src/frontend`) repeats the version under `packages/labextension`: change it there too, in the same commit.
 
 Build the package from the production build of the extension. `python -m build` packs whatever `noworkflow_labextension/labextension` already holds (`skip-if-exists` in `pyproject.toml`), and the workspace's `npm run build` leaves a development build there, unminified and with source maps. So, from `src/frontend`:
 
@@ -44,6 +46,13 @@ Then to upload the package to PyPI, do:
 
 ```bash
 twine upload dist/*
+```
+
+Tag the commit the package was built from with an annotated tag named `labextension-<version>`. The extension shares this repository with noWorkflow, whose tags are the bare version (`2.2.3`), so its tags carry the package's name as a prefix:
+
+```bash
+git tag -a labextension-<version> -m "noworkflow_labextension <version>" <commit>
+git push origin labextension-<version>
 ```
 
 ### NPM package
