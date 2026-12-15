@@ -2364,7 +2364,7 @@ requires-dist = [
     { name = "numpy", marker = "extra == 'all'" },
     { name = "numpy", marker = "extra == 'demo'" },
     { name = "parameterized" },
-    { name = "pyposast", specifier = ">=1.7.0" },
+    { name = "pyposast", specifier = ">=1.8.0" },
     { name = "pyposast", marker = "extra == 'all'" },
     { name = "pyposast", marker = "extra == 'notebook'" },
     { name = "pyswip-alt", marker = "extra == 'all'" },
@@ -3102,11 +3102,11 @@ wheels = [
 
 [[package]]
 name = "pyposast"
-version = "1.7.0"
+version = "1.8.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/06/03/6ca5b1b68907785102609f6caac38983178102fb905756c9bbc9d65f8005/pyposast-1.7.0.tar.gz", hash = "sha256:17055cdf028e7a3a2ea7518743cc19edf42781b87fe1cd3f80b61a179688ba75", size = 36873, upload-time = "2026-10-18T03:07:25.451Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d5/e0/6049d0f313452f9eae2e815d082bbbf5084ee953e3d4a7fde4d5470ee002/pyposast-1.8.0.tar.gz", hash = "sha256:d5d6bab481cfafe659cdf9d569ceac37e0ceb8ab50f317691360bad458c9e194", size = 37036, upload-time = "2026-12-14T02:12:08.95Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/dd/0a/d45455c88fd1d64d0b763aacdadaadc27898e7810cec7fd0ba6f6dfdafcf/pyposast-1.7.0-py2.py3-none-any.whl", hash = "sha256:b0c5078a3de2255bba7b4d1a6a8099186ceb702cf71c120f255510f47bb5eb44", size = 24204, upload-time = "2026-10-18T03:07:24.157Z" },
+    { url = "https://files.pythonhosted.org/packages/89/f9/a4db1497f7bbfa62a0a5f6bf7b67f2b6558f943b327405de44c2994d48e7/pyposast-1.8.0-py2.py3-none-any.whl", hash = "sha256:cb2b9ff3a7a780ad8508124c35952bc25863c61faf3d8ef5119ca6b722e06c37", size = 24191, upload-time = "2026-12-14T02:12:07.703Z" },
 ]
 
 [[package]]

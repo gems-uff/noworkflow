@@ -620,9 +620,9 @@ def test_diff_d_prints_the_distance_of_an_attribute_named_like_its_value(project
     """``-d`` builds the definition tree of a script that calls
     ``copy.copy`` and prints the distance (#488)
 
-    pyposast ends the attribute ``copy.copy`` at its first ``copy``, so
-    the store names it ``copy``, without a dot (#491), and the label of
-    its node, taken from that name, must not depend on one. The second
+    Before pyposast 1.8 the store named the attribute ``copy.copy``
+    ``copy``, without a dot (#491), and the label of its node, taken from
+    that name, must not depend on one either way. The second
     trial appends ``print(1)``: an ``expr`` with a ``call`` of the name
     ``print`` on the literal ``1``, four nodes inserted, at cost 1 each.
     """
