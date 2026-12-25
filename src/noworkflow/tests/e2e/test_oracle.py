@@ -570,18 +570,6 @@ EXCEPTION_IN_CALL_ARGUMENTS = Defect(
     "pops the stale entry and runs results.append with print's arguments",
     signature="list.append() takes exactly one argument (2 given)",
 )
-CONDITIONAL_EXPRESSION_EXCEPTION = Defect(
-    "#280: the finally of Collector.ifexp "
-    "(collector.py) assumes the conditional expression finished its "
-    "bookkeeping: when the condition raises, remove_condition pops a "
-    "condition that _condition never pushed, and when a branch raises, "
-    "collect_exception, called with the expression's own handler, has "
-    "already popped the expression's entries and the enclosing "
-    "statement's, and the finally pops one more (at module level the "
-    "activation's base entry), until none is left; either way "
-    "IndexError('pop from empty list') replaces the script's exception",
-    signature="failed: IndexError('pop from empty list')",
-)
 CONDITION_TEST_EXCEPTION = Defect(
     "#279: visit_If and visit_While "
     "(transformer_stmt.py) wrap the statement in a try whose finally calls "
@@ -886,10 +874,7 @@ CASES = (
         case("genexp_iterable_raises.py", defects=(GENEXP_FIRST_ITERABLE_ERROR,)),
         case("yield_in_call_argument.py", defects=(YIELD_IN_CALL_ARGUMENT,)),
         case("exception_in_call_arguments.py", defects=(EXCEPTION_IN_CALL_ARGUMENTS,)),
-        case(
-            "conditional_expression_errors.py",
-            defects=(CONDITIONAL_EXPRESSION_EXCEPTION,),
-        ),
+        case("conditional_expression_errors.py"),
         case("condition_test_errors.py", defects=(CONDITION_TEST_EXCEPTION,)),
         case("file_object_type.py", defects=(FILE_PROXY_TYPE,)),
         case("open_wrapper_warning.py", defects=(OPEN_WRAPPER_FRAME,)),
