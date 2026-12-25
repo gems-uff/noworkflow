@@ -2143,6 +2143,8 @@ class Collector(object):
         """Collect ifexp"""
         # pylint: disable=too-many-arguments
         value = "<<<noWorkflow>>>"
+        dependencies = len(activation.dependencies)
+        conditions = len(activation.conditions)
         try:
             activation.dependencies.append(
                 DependencyAware(exc_handler=exc_handler, code_id=code_id)
@@ -2153,10 +2155,16 @@ class Collector(object):
             self.collect_exception(activation, exc_handler)
             raise
         finally:
-            depa = activation.dependencies.pop()
-            if activation.active and value != "<<<noWorkflow>>>":
+            depa = None
+            if len(activation.dependencies) > dependencies:
+                depa = activation.dependencies.pop()
+            if (
+                depa is not None
+                and activation.active
+                and value != "<<<noWorkflow>>>"
+            ):
                 self.eval_dep(activation, code_id, value, mode, depa)
-            self.remove_condition(activation)
+            del activation.conditions[conditions:]
 
     def py2_repr(self, activation, code_id, exc_handler, mode):
         """Collect py2 `repr`"""
